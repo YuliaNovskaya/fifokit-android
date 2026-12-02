@@ -12,6 +12,12 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import com.fifokit.shared.ui.FifokitIosTheme
+import com.fifokit.shared.ui.FifokitPanel
+import com.fifokit.shared.ui.FifoOrange
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -82,8 +88,8 @@ fun rosterComposeViewController(): UIViewController {
     }
     val status = todayOffset?.takeIf { it >= 0L }?.let { rosterSwingStatus(it, selectedPattern) }
 
-    MaterialTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
+    FifokitIosTheme {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             IosAppShell(
                 rosterName = rosterName,
                 rosterStart = rosterStart,
@@ -95,9 +101,9 @@ fun rosterComposeViewController(): UIViewController {
                 modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("FIFOKIT roster", style = MaterialTheme.typography.titleLarge)
+                Text("Roster Calendar", style = MaterialTheme.typography.headlineMedium)
                 Column {
-                    TextButton(onClick = { rosterMenuExpanded = true }) {
+                    OutlinedButton(onClick = { rosterMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Roster: $rosterName")
                     }
                     DropdownMenu(
@@ -137,7 +143,7 @@ fun rosterComposeViewController(): UIViewController {
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Button(onClick = { showDatePicker = true }) {
+                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Start date: ${rosterStart.toIsoString()}")
                 }
                 if (showDatePicker) {
@@ -177,7 +183,7 @@ fun rosterComposeViewController(): UIViewController {
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                Text("Roster pattern", style = MaterialTheme.typography.labelLarge)
+                Text("Roster pattern", style = MaterialTheme.typography.titleMedium)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -187,16 +193,13 @@ fun rosterComposeViewController(): UIViewController {
                             selectedPattern = pattern
                             rosterStore.update(activeRosterId, pattern = pattern)
                         }) {
-                            Text(
-                                if (selectedPattern == pattern) "[${pattern.label}]"
-                                else pattern.label
-                            )
+                            Text(pattern.label, color = if (selectedPattern == pattern) FifoOrange else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
-                Text("Public holidays", style = MaterialTheme.typography.labelLarge)
+                Text("Public holidays", style = MaterialTheme.typography.titleMedium)
                 Column {
-                    TextButton(onClick = { regionMenuExpanded = true }) {
+                    OutlinedButton(onClick = { regionMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("${holidayRegion.displayName} (${holidayRegion.name})")
                     }
                     DropdownMenu(
@@ -226,7 +229,7 @@ fun rosterComposeViewController(): UIViewController {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Button(onClick = { displayedMonth = displayedMonth.previous() }) {
+                    OutlinedButton(onClick = { displayedMonth = displayedMonth.previous() }) {
                         Text("Previous")
                     }
                     TextButton(
@@ -237,7 +240,7 @@ fun rosterComposeViewController(): UIViewController {
                     ) {
                         Text("Today")
                     }
-                    Button(onClick = { displayedMonth = displayedMonth.next() }) {
+                    OutlinedButton(onClick = { displayedMonth = displayedMonth.next() }) {
                         Text("Next")
                     }
                 }
@@ -264,7 +267,7 @@ fun rosterComposeViewController(): UIViewController {
                         region = holidayRegion,
                         today = today
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FifokitPanel {
                         Text("Selected: ${monthNames[displayedMonth.month - 1]} $day",
                             style = MaterialTheme.typography.titleMedium)
                         Text(
@@ -281,7 +284,7 @@ fun rosterComposeViewController(): UIViewController {
                     holidayRegion.holidayOn(displayedMonth.year, displayedMonth.month, day)
                 }
                 if (monthHolidays.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    FifokitPanel {
                         Text("Public holidays this month", style = MaterialTheme.typography.titleMedium)
                         for (holiday in monthHolidays) {
                             Text("${holiday.day} ${monthNames[holiday.month - 1]}: ${holiday.name}",
