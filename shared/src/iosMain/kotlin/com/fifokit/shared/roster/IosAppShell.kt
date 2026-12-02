@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import com.fifokit.shared.ui.FifokitPanel
+import com.fifokit.shared.ui.FifoOrange
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -48,12 +51,12 @@ internal fun IosAppShell(
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 for (item in IosTab.entries) {
                     NavigationBarItem(
                         selected = tab == item,
-                        onClick = { tab = item },
-                        icon = { Text(item.label.take(1)) },
+                        onClick = { tab = item; if (item != IosTab.TOOLS) toolsPage = IosToolsPage.MENU },
+                        icon = { Text(item.label.take(1), color = if (tab == item) FifoOrange else MaterialTheme.colorScheme.onSurfaceVariant) },
                         label = { Text(item.label) }
                     )
                 }
@@ -93,16 +96,17 @@ internal fun IosAppShell(
                             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            Text("Tools", style = MaterialTheme.typography.headlineMedium)
-                            Button(
+                            Text("Financial Tools", style = MaterialTheme.typography.headlineMedium)
+                            Text("Pay estimates and financial goals", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            OutlinedButton(
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = { toolsPage = IosToolsPage.PAY }
                             ) { Text("Pay calculator") }
-                            Button(
+                            OutlinedButton(
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = { toolsPage = IosToolsPage.ANNUAL }
                             ) { Text("Annual earnings") }
-                            Button(
+                            OutlinedButton(
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = { toolsPage = IosToolsPage.GOAL }
                             ) { Text("Financial goals") }
@@ -117,10 +121,13 @@ internal fun IosAppShell(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("Settings", style = MaterialTheme.typography.headlineMedium)
-                    Text("Roster: $rosterName")
-                    Text("Start date: ${rosterStart.toIsoString()}")
-                    Text("Pattern: ${pattern.label}")
-                    Text("Holiday region: ${holidayRegion.displayName}")
+                    FifokitPanel {
+                        Text("Active roster", style = MaterialTheme.typography.titleMedium)
+                        Text(rosterName, color = FifoOrange)
+                        Text("Start date: ${rosterStart.toIsoString()}")
+                        Text("Pattern: ${pattern.label}")
+                        Text("Holiday region: ${holidayRegion.displayName}")
+                    }
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
