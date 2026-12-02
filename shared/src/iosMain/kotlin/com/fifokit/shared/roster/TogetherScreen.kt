@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import com.fifokit.shared.ui.FifokitPanel
+import com.fifokit.shared.ui.FifoOrange
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -85,7 +88,10 @@ internal fun TogetherScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Together", style = MaterialTheme.typography.headlineMedium)
-        Text("$myName + $partnerName")
+        FifokitPanel {
+            Text("My roster + Partner", style = MaterialTheme.typography.titleMedium)
+            Text("$myName + $partnerName", color = FifoOrange)
+        }
         Button(onClick = {
             val code = UIPasteboard.generalPasteboard.string
             val imported = code?.let(RosterShareCode::decode)
@@ -116,7 +122,7 @@ internal fun TogetherScreen(
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        Button(onClick = { showPartnerDatePicker = true }) {
+        OutlinedButton(onClick = { showPartnerDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Partner first work day: ${partnerStart.toIsoString()}")
         }
         if (showPartnerDatePicker) {
@@ -144,15 +150,17 @@ internal fun TogetherScreen(
                     partnerPattern = pattern
                     prefs.setObject(pattern.name, forKey = PARTNER_PATTERN_KEY)
                 }) {
-                    Text(if (pattern == partnerPattern) "[${pattern.label}]" else pattern.label)
+                    Text(pattern.label, color = if (pattern == partnerPattern) FifoOrange else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
 
         Text("Partner holiday region: ${partnerRegion.displayName}",
             style = MaterialTheme.typography.bodySmall)
-        Text("${summary.sharedOffDays} shared days off in the next 90 days",
-            style = MaterialTheme.typography.titleMedium)
+        FifokitPanel {
+            Text("Next 90 days", style = MaterialTheme.typography.labelLarge)
+            Text("${summary.sharedOffDays} shared days off", style = MaterialTheme.typography.titleLarge, color = FifoOrange)
+        }
         summary.nextSharedOffPeriod?.let {
             Text("Next shared break: ${it.startDate.toIsoString()} to ${it.endDate.toIsoString()} (${it.days} days)")
         }
@@ -161,11 +169,11 @@ internal fun TogetherScreen(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Button(onClick = { month = month.previous() }) { Text("Previous") }
+            OutlinedButton(onClick = { month = month.previous() }) { Text("Previous") }
             TextButton(onClick = {
                 today?.let { month = CalendarMonth(it.year, it.month) }
             }) { Text("Today") }
-            Button(onClick = { month = month.next() }) { Text("Next") }
+            OutlinedButton(onClick = { month = month.next() }) { Text("Next") }
         }
         Text("${togetherMonths[month.month - 1]} ${month.year}",
             style = MaterialTheme.typography.titleLarge)
