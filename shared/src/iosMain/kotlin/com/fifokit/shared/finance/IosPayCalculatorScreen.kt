@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import com.fifokit.shared.ui.FifoOrange
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -78,7 +79,7 @@ internal fun IosPayCalculatorScreen(
                         PayRateType.DAILY -> "Daily"
                         PayRateType.ANNUAL_SALARY -> "Salary"
                     }
-                    Text(if (type == rateType) "[$label]" else label)
+                    Text(label, color = if (type == rateType) FifoOrange else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -144,7 +145,7 @@ internal fun IosPayCalculatorScreen(
             Text("Work hours this year: ${earnings.workHoursPerYear}")
             Text("Base gross: ${money(earnings.baseEarnings)}")
             Text("Allowances: ${money(earnings.allowances)}")
-            Text("Annual gross: ${money(earnings.totalGrossEarnings)}",
+            Text("Annual gross: ${money(earnings.totalGrossEarnings)}", color = FifoOrange,
                 style = MaterialTheme.typography.titleLarge)
         }
         Text("Estimate only. Tax, superannuation, overtime and award conditions are not included.",
