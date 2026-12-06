@@ -1,4 +1,5 @@
 import SwiftUI
+import FirebaseAuth
 import StoreKit
 import sharedKit
 
