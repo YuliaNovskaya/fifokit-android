@@ -59,117 +59,234 @@ fun rosterComposeViewController(): UIViewController {
         ?: error("No active roster after migration")
 
     return ComposeUIViewController {
-    var displayedMonth by remember { mutableStateOf(CalendarMonth(initialRoster.startDate.year, initialRoster.startDate.month)) }
-    var rosterStart by remember { mutableStateOf(initialRoster.startDate) }
-    var rosterName by remember { mutableStateOf(initialRoster.name) }
-    var activeRosterId by remember { mutableStateOf(initialRoster.id) }
-    var rosterIds by remember { mutableStateOf(rosterStore.ids()) }
-    var rosterMenuExpanded by remember { mutableStateOf(false) }
-    var selectedDay by remember(displayedMonth, activeRosterId) { mutableStateOf<Int?>(null) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var selectedPattern by remember { mutableStateOf(initialRoster.pattern) }
-    var holidayRegion by remember { mutableStateOf(initialRoster.holidayRegion) }
-    var regionMenuExpanded by remember { mutableStateOf(false) }
+        var displayedMonth by remember {
+            mutableStateOf(CalendarMonth(initialRoster.startDate.year, initialRoster.startDate.month))
+        }
+        var rosterStart by remember { mutableStateOf(initialRoster.startDate) }
+        var rosterName by remember { mutableStateOf(initialRoster.name) }
+        var activeRosterId by remember { mutableStateOf(initialRoster.id) }
+        var rosterIds by remember { mutableStateOf(rosterStore.ids()) }
+        var selectedPattern by remember { mutableStateOf(initialRoster.pattern) }
+        var holidayRegion by remember { mutableStateOf(initialRoster.holidayRegion) }
+        var rosterMenuExpanded by remember { mutableStateOf(false) }
+        var selectedDay by remember(displayedMonth, activeRosterId) { mutableStateOf<Int?>(null) }
 
-    fun useRoster(roster: IosRosterSnapshot) {
-        rosterStore.activate(roster.id)
-        activeRosterId = roster.id
-        rosterName = roster.name
-        rosterStart = roster.startDate
-        selectedPattern = roster.pattern
-        holidayRegion = roster.holidayRegion
-        displayedMonth = CalendarMonth(roster.startDate.year, roster.startDate.month)
-        showDatePicker = false
-    }
-    val todayOffset = today?.let {
-        CalendarMonth(it.year, it.month).daysFrom(
-            rosterStart.year, rosterStart.month, rosterStart.day
-        ) + it.day - 1
-    }
-    val status = todayOffset?.takeIf { it >= 0L }?.let { rosterSwingStatus(it, selectedPattern) }
+        // Keep setup edits as drafts until the user generates their roster.
+        var isEditing by remember { mutableStateOf(false) }
+        var editName by remember { mutableStateOf(rosterName) }
+        var editStart by remember { mutableStateOf(rosterStart) }
+        var editPattern by remember { mutableStateOf(selectedPattern) }
+        var editRegion by remember { mutableStateOf(holidayRegion) }
+        var showDatePicker by remember { mutableStateOf(false) }
+        var regionMenuExpanded by remember { mutableStateOf(false) }
 
-    FifokitIosTheme {
-        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            IosAppShell(
-                rosterName = rosterName,
-                rosterStart = rosterStart,
-                pattern = selectedPattern,
-                holidayRegion = holidayRegion,
-                currentYear = today?.year ?: rosterStart.year
+        fun startEditing() {
+            editName = rosterName
+            editStart = rosterStart
+            editPattern = selectedPattern
+            editRegion = holidayRegion
+            showDatePicker = false
+            isEditing = true
+        }
+
+        fun useRoster(roster: IosRosterSnapshot) {
+            rosterStore.activate(roster.id)
+            activeRosterId = roster.id
+            rosterName = roster.name
+            rosterStart = roster.startDate
+            selectedPattern = roster.pattern
+            holidayRegion = roster.holidayRegion
+            displayedMonth = CalendarMonth(roster.startDate.year, roster.startDate.month)
+            showDatePicker = false
+            isEditing = false
+        }
+
+        val todayOffset = today?.let {
+            CalendarMonth(it.year, it.month).daysFrom(
+                rosterStart.year, rosterStart.month, rosterStart.day
+            ) + it.day - 1
+        }
+        val status = todayOffset?.takeIf { it >= 0L }?.let {
+            rosterSwingStatus(it, selectedPattern)
+        }
+
+        FifokitIosTheme {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background
             ) {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("Roster Calendar", style = MaterialTheme.typography.headlineMedium)
-                Column {
-                    OutlinedButton(onClick = { rosterMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Roster: $rosterName")
-                    }
-                    DropdownMenu(
-                        expanded = rosterMenuExpanded,
-                        onDismissRequest = { rosterMenuExpanded = false }
+                IosAppShell(
+                    rosterName = rosterName,
+                    rosterStart = rosterStart,
+                    pattern = selectedPattern,
+                    holidayRegion = holidayRegion,
+                    currentYear = today?.year ?: rosterStart.year,
+                    onEditRoster = { startEditing() }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        for (id in rosterIds) {
-                            val saved = rosterStore.load(id)
-                            if (saved != null) {
+                        if (isEditing) {
+                            Text("Roster Setup", style = MaterialTheme.typography.headlineMedium)
+                            Text("Roster name", style = MaterialTheme.typography.labelLarge)
+                            OutlinedTextField(
+                                value = editName,
+                                onValueChange = { editName = it },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("e.g. My Roster") }
+                            )
+                            Text("Choose your roster", style = MaterialTheme.typography.titleMedium)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                for (pattern in RosterPattern.entries) {
+                                    if (editPattern == pattern) {
+                                        Button(
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { editPattern = pattern }
+                                        ) { Text(pattern.label) }
+                                    } else {
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            onClick = { editPattern = pattern }
+                                        ) { Text(pattern.label) }
+                                    }
+                                }
+                            }
+                            Text("First work day", style = MaterialTheme.typography.titleMedium)
+                            OutlinedButton(
+                                onClick = { showDatePicker = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(editStart.toIsoString())
+                            }
+                            if (showDatePicker) {
+                                val pickerState = rememberDatePickerState(
+                                    initialSelectedDateMillis = editStart.toEpochMillis()
+                                )
+                                DatePickerDialog(
+                                    onDismissRequest = { showDatePicker = false },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            pickerState.selectedDateMillis?.let { millis ->
+                                                editStart = RosterStartDate.fromEpochMillis(millis)
+                                            }
+                                            showDatePicker = false
+                                        }) { Text("OK") }
+                                    },
+                                    dismissButton = {
+                                        TextButton(onClick = { showDatePicker = false }) {
+                                            Text("Cancel")
+                                        }
+                                    }
+                                ) {
+                                    DatePicker(state = pickerState)
+                                }
+                            }
+                            Text("Public holidays", style = MaterialTheme.typography.titleMedium)
+                            OutlinedButton(
+                                onClick = { regionMenuExpanded = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(editRegion.displayName)
+                            }
+                            DropdownMenu(
+                                expanded = regionMenuExpanded,
+                                onDismissRequest = { regionMenuExpanded = false }
+                            ) {
+                                for (region in HolidayRegion.entries) {
+                                    DropdownMenuItem(
+                                        text = { Text(region.displayName) },
+                                        onClick = {
+                                            editRegion = region
+                                            regionMenuExpanded = false
+                                        }
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = { isEditing = false; showDatePicker = false }
+                            ) {
+                                Text("Cancel")
+                            }
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = editName.isNotBlank(),
+                                onClick = {
+                                    rosterName = editName.trim()
+                                    rosterStart = editStart
+                                    selectedPattern = editPattern
+                                    holidayRegion = editRegion
+                                    rosterStore.update(
+                                        activeRosterId,
+                                        name = rosterName,
+                                        startDate = rosterStart,
+                                        pattern = selectedPattern,
+                                        holidayRegion = holidayRegion
+                                    )
+                                    displayedMonth = CalendarMonth(
+                                        rosterStart.year, rosterStart.month
+                                    )
+                                    isEditing = false
+                                    showDatePicker = false
+                                }
+                            ) {
+                                Text("Generate roster")
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Roster Calendar",
+                                    style = MaterialTheme.typography.headlineMedium
+                                )
+                                TextButton(onClick = { startEditing() }) {
+                                    Text("Edit")
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { rosterMenuExpanded = true },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Roster: $rosterName")
+                            }
+                            DropdownMenu(
+                                expanded = rosterMenuExpanded,
+                                onDismissRequest = { rosterMenuExpanded = false }
+                            ) {
+                                for (id in rosterIds) {
+                                    val saved = rosterStore.load(id)
+                                    if (saved != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(saved.name) },
+                                            onClick = {
+                                                rosterMenuExpanded = false
+                                                useRoster(saved)
+                                            }
+                                        )
+                                    }
+                                }
                                 DropdownMenuItem(
-                                    text = { Text(if (id == activeRosterId) "[${saved.name}]" else saved.name) },
+                                    text = { Text("+ New roster") },
                                     onClick = {
                                         rosterMenuExpanded = false
-                                        useRoster(saved)
+                                        val created = rosterStore.create(today ?: rosterStart)
+                                        rosterIds = rosterStore.ids()
+                                        useRoster(created)
+                                        startEditing()
                                     }
                                 )
                             }
-                        }
-                        DropdownMenuItem(
-                            text = { Text("+ New roster") },
-                            onClick = {
-                                rosterMenuExpanded = false
-                                val created = rosterStore.create(today ?: rosterStart)
-                                rosterIds = rosterStore.ids()
-                                useRoster(created)
-                            }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = rosterName,
-                    onValueChange = { value ->
-                        rosterName = value
-                        rosterStore.update(activeRosterId, name = value)
-                    },
-                    label = { Text("Roster name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Start date: ${rosterStart.toIsoString()}")
-                }
-                if (showDatePicker) {
-                    val pickerState = rememberDatePickerState(
-                        initialSelectedDateMillis = rosterStart.toEpochMillis()
-                    )
-                    DatePickerDialog(
-                        onDismissRequest = { showDatePicker = false },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                pickerState.selectedDateMillis?.let { millis ->
-                                    val parsed = RosterStartDate.fromEpochMillis(millis)
-                                    rosterStart = parsed
-                                    displayedMonth = CalendarMonth(parsed.year, parsed.month)
-                                    rosterStore.update(activeRosterId, startDate = parsed)
-                                }
-                                showDatePicker = false
-                            }) { Text("OK") }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
-                        }
-                    ) {
-                        DatePicker(state = pickerState)
-                    }
-                }
                 if (todayOffset != null && todayOffset < 0L) {
                     Text(
                         "Roster starts in ${-todayOffset} day${if (todayOffset == -1L) "" else "s"}",
@@ -183,48 +300,14 @@ fun rosterComposeViewController(): UIViewController {
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-                Text("Roster pattern", style = MaterialTheme.typography.titleMedium)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    for (pattern in RosterPattern.entries) {
-                        TextButton(onClick = {
-                            selectedPattern = pattern
-                            rosterStore.update(activeRosterId, pattern = pattern)
-                        }) {
-                            Text(pattern.label, color = if (selectedPattern == pattern) FifoOrange else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-                Text("Public holidays", style = MaterialTheme.typography.titleMedium)
-                Column {
-                    OutlinedButton(onClick = { regionMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("${holidayRegion.displayName} (${holidayRegion.name})")
-                    }
-                    DropdownMenu(
-                        expanded = regionMenuExpanded,
-                        onDismissRequest = { regionMenuExpanded = false }
-                    ) {
-                        for (region in HolidayRegion.entries) {
-                            DropdownMenuItem(
-                                text = { Text("${region.displayName} (${region.name})") },
-                                onClick = {
-                                    holidayRegion = region
-                                    rosterStore.update(activeRosterId, holidayRegion = region)
-                                    regionMenuExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-                if (!holidayRegion.hasCoverageFor(displayedMonth.year)) {
-                    Text(
-                        "Holiday dates not available for ${holidayRegion.name} ${displayedMonth.year}",
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
+
+                            if (!holidayRegion.hasCoverageFor(displayedMonth.year)) {
+                                Text(
+                                    "Holiday dates not available for ${holidayRegion.name} ${displayedMonth.year}",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -292,10 +375,10 @@ fun rosterComposeViewController(): UIViewController {
                         }
                     }
                 }
-            }
+                        }
+                    }
+                }
             }
         }
     }
-}
-
 }
