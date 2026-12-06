@@ -10,6 +10,10 @@
       "Base",
     ],
   },
+  "packages": [
+    { "kind": "remote", "repository": "https://github.com/firebase/firebase-ios-sdk.git", "version": { "up-to-next-major-version": "13.2.0" } },
+    { "kind": "remote", "repository": "https://github.com/google/GoogleSignIn-iOS.git", "version": { "up-to-next-major-version": "10.1.0" } }
+  ],
   "files": [
     {
       "kind": "folder",
@@ -22,6 +26,7 @@
           "target": "iosApp",
           "exclusions": [
             "Info.plist",
+            "FIFOKIT.entitlements",
           ],
         },
       ],
@@ -39,6 +44,12 @@
       "id": "000000000000000100000000",
       "product": "Products/iosApp.app",
       "product-type": "application",
+      "package-product-members": [
+        { "package": "firebase-ios-sdk", "product-name": "FirebaseCore", "build-phase": { "build-phase": "frameworks" } },
+        { "package": "firebase-ios-sdk", "product-name": "FirebaseAuth", "build-phase": { "build-phase": "frameworks" } },
+        { "package": "firebase-ios-sdk", "product-name": "FirebaseFirestore", "build-phase": { "build-phase": "frameworks" } },
+        { "package": "GoogleSignIn-iOS", "product-name": "GoogleSignIn", "build-phase": { "build-phase": "frameworks" } }
+      ],
       "build-phases": [
         {
           "kind": "script",
@@ -62,6 +73,9 @@
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
+        "CODE_SIGN_ENTITLEMENTS": "iosApp/FIFOKIT.entitlements",
+        "FIFOKIT_GOOGLE_URL_SCHEME": "com.fifokit.iosapp.auth",
+        "OTHER_LDFLAGS": "$(inherited) -ObjC",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "ENABLE_APP_SANDBOX": "YES",

@@ -1,5 +1,13 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, kotlinx.cinterop.ExperimentalForeignApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package com.fifokit.shared.roster
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon
@@ -34,7 +42,13 @@ import androidx.compose.ui.unit.dp
 import com.fifokit.shared.finance.IosPayCalculatorScreen
 import com.fifokit.shared.finance.IosAnnualEarningsScreen
 import com.fifokit.shared.finance.IosFinancialGoalScreen
-import platform.UIKit.UIPasteboard
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.key
+import androidx.compose.ui.viewinterop.UIKitViewController
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
 
 private val editIcon = ImageVector.Builder(
     name = "Edit", defaultWidth = 24.dp, defaultHeight = 24.dp,
@@ -61,15 +75,17 @@ private val editIcon = ImageVector.Builder(
 private enum class IosToolsPage { MENU, PAY, ANNUAL, GOAL }
 
 private enum class IosTab(val label: String) {
-    EDIT("Edit"), ROSTER("Roster"), TOGETHER("Together"), TOOLS("Tools"), SETTINGS("More")
+    EDIT("Edit"), ROSTER("Roster"), CALENDAR("Calendar"), TOOLS("Pay"), SETTINGS("More")
 }
 
 /** iOS navigation shell. Individual Android tools will be migrated in later batches. */
 @Composable
 internal fun IosAppShell(
-    rosterName: String,
-    rosterStart: RosterStartDate,
-    schedule: RosterSchedule,
+    roster: IosRosterSnapshot?,
+    transfer: IosRosterData?,
+    navigation: IosRosterNavigation,
+    actions: IosRosterActions,
+    month: String,
     holidayRegions: Set<HolidayRegion>,
     onHolidayRegionsChanged: (Set<HolidayRegion>) -> Unit,
     isEditing: Boolean,
@@ -78,49 +94,72 @@ internal fun IosAppShell(
     onEditRoster: () -> Unit,
     rosterContent: @Composable () -> Unit
 ) {
-    var tab by remember { mutableStateOf(IosTab.ROSTER) }
+    var tab by remember { mutableStateOf(IosTab.CALENDAR) }
     var toolsPage by remember { mutableStateOf(IosToolsPage.MENU) }
-    var rosterCodeCopied by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val page = navigation.page
+    if (menu && page != "accept") {
+        RosterMenu(hasRoster = roster != null, onClose = { menu = false }) { action ->
+            menu = false
+            onLeaveEditor()
+            tab = IosTab.CALENDAR
+            if (action == "create") { navigation.closePage(); onEditRoster() }
+            else navigation.page = action
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(page) { if (page == "accept") menu = false }
 
     Scaffold(
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            if ((roster != null || navigation.signedIn) && page != "accept") NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 for (item in IosTab.entries) {
                     NavigationBarItem(
-                        selected = if (isEditing) item == IosTab.EDIT else tab == item,
+                        selected = when { menu || page in listOf("share", "received", "export") -> item == IosTab.ROSTER
+                            isEditing -> item == IosTab.EDIT
+                            else -> tab == item },
                         onClick = {
-                            if (item == IosTab.EDIT) {
-                                tab = IosTab.ROSTER
-                                if (!isEditing) onEditRoster()
-                            } else {
-                                onLeaveEditor()
-                                tab = item
+                            when (item) {
+                                IosTab.ROSTER -> menu = true
+                                IosTab.EDIT -> {
+                                    navigation.closePage()
+                                    tab = IosTab.CALENDAR
+                                    if (!isEditing) onEditRoster()
+                                }
+                                else -> {
+                                    navigation.closePage()
+                                    onLeaveEditor()
+                                    tab = item
+                                }
                             }
                             if (item != IosTab.TOOLS) toolsPage = IosToolsPage.MENU
                         },
                         icon = {
                             if (item == IosTab.EDIT) Icon(editIcon, contentDescription = null)
-                            else Text(item.label.take(1))
+                            else if (item == IosTab.CALENDAR) Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onPrimary) { RosterNavIcon(item) }
+                            } else RosterNavIcon(item)
                         },
-                        label = { Text(item.label) }
+                        label = if (item == IosTab.CALENDAR) null else ({ Text(item.label) })
                     )
                 }
             }
         }
     ) { padding ->
-        when (tab) {
-            IosTab.EDIT, IosTab.ROSTER -> {
-                Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    rosterContent()
-                }
+        if (page != null) {
+            key(page, navigation.inviteId, transfer?.key) {
+                UIKitViewController(
+                    factory = { actions.screen(page, transfer, month, navigation.inviteId) },
+                    modifier = Modifier.fillMaxSize().padding(padding)
+                )
             }
-            IosTab.TOGETHER -> {
-                Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    TogetherScreen(myName = rosterName, myStart = rosterStart, mySchedule = schedule)
-                }
+        } else when (tab) {
+            IosTab.EDIT, IosTab.ROSTER, IosTab.CALENDAR -> {
+                Box(modifier = Modifier.fillMaxSize().padding(padding)) { rosterContent() }
             }
             IosTab.TOOLS -> {
                 Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                    val schedule = roster?.schedule ?: RosterSchedule()
+                    val rosterStart = roster?.startDate ?: RosterStartDate(currentYear, 1, 1)
                     when (toolsPage) {
                         IosToolsPage.PAY -> IosPayCalculatorScreen(
                             schedule = schedule,
@@ -166,30 +205,13 @@ internal fun IosAppShell(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("Settings", style = MaterialTheme.typography.headlineMedium)
-                    FifokitPanel {
+                    if (roster != null) FifokitPanel {
                         Text("Active roster", style = MaterialTheme.typography.titleMedium)
-                        Text(rosterName, color = FifoOrange)
-                        Text("Start date: ${rosterStart.toIsoString()}")
-                        Text("Pattern: ${schedule.label}")
+                        Text(roster.name, color = FifoOrange)
+                        Text("Start date: " + roster.startDate.toIsoString())
+                        Text("Pattern: " + roster.schedule.label)
                     }
-                    Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            val code = RosterShareCode.encode(
-                                RosterShareData(rosterName, rosterStart, schedule.pattern,
-                                    holidayRegions.firstOrNull() ?: HolidayRegion.WA, schedule)
-                            )
-                            UIPasteboard.generalPasteboard.string = code
-                            rosterCodeCopied = true
-                        }
-                    ) {
-                        Text("Copy roster sharing code")
-                    }
-                    if (rosterCodeCopied) {
-                        Text("Code copied. Paste it into a message for your partner.")
-                    }
-                    Text("Sharing codes are snapshots; later edits do not update the recipient's roster.",
-                        style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = { navigation.page = "account" }) { Text("Account") }
                     Text("Public holidays", style = MaterialTheme.typography.titleMedium)
                     Text("Show public holidays for:")
                     for (row in HolidayRegion.entries.chunked(4)) {
@@ -216,4 +238,65 @@ internal fun IosAppShell(
             }
         }
     }
+}
+
+@Composable
+private fun RosterMenu(hasRoster: Boolean, onClose: () -> Unit, onAction: (String) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Roster", style = MaterialTheme.typography.headlineSmall)
+            TextButton(onClick = onClose) { Text("Close") }
+        }
+        if (hasRoster) RosterMenuRow("Share roster", "Invite a partner or family member to view the selected roster.") { onAction("share") }
+        else RosterMenuRow("Create roster", "Create your own FIFO or shutdown roster.") { onAction("create") }
+        HorizontalDivider()
+        RosterMenuRow("Shared rosters", "View rosters other people have shared with you.") { onAction("received") }
+        if (hasRoster) {
+            HorizontalDivider()
+            RosterMenuRow("Export roster", "Save or share the selected roster as an image or PDF.") { onAction("export") }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun RosterMenuRow(title: String, description: String, onClick: () -> Unit) {
+    val icon = remember(title) {
+        val data = when (title) {
+            "Share roster" -> "M18,16c-0.79,0 -1.5,0.31 -2.04,0.81L8.91,12.7a3.2,3.2 0,0 0,0 -1.4l7.05,-4.11A3,3 0,1 0,15 5c0,0.24 0.03,0.47 0.09,0.7L8.04,9.81a3,3 0,1 0,0 4.38l7.05,4.11A3,3 0,1 0,18 16z"
+            "Shared rosters" -> "M16,11c1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3 1.34,3 3,3z M8,11c1.66,0 3,-1.34 3,-3S9.66,5 8,5 5,6.34 5,8s1.34,3 3,3z M8,13c-2.33,0 -7,1.17 -7,3.5V19h14v-2.5C15,14.17 10.33,13 8,13z M16,13c-0.29,0 -0.62,0.02 -0.97,0.05C16.2,13.9 17,15.04 17,16.5V19h6v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5z"
+            "Export roster" -> "M5,20h14v-2H5v2z M19,9h-4V3H9v6H5l7,7 7,-7z"
+            else -> null
+        }
+        if (data == null) editIcon else ImageVector.Builder(title, 28.dp, 28.dp, 24f, 24f).apply {
+            addPath(pathData = PathParser().parsePathString(data).toNodes(), fill = SolidColor(Color.Black))
+        }.build()
+    }
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(28.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(description, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun RosterNavIcon(item: IosTab) {
+    val vector = remember(item) {
+        ImageVector.Builder(item.label, 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f) {
+                when (item) {
+                    IosTab.ROSTER -> { moveTo(2f, 6f); lineTo(9f, 6f); lineTo(11f, 8f); lineTo(22f, 8f); lineTo(22f, 20f); lineTo(2f, 20f); close() }
+                    IosTab.CALENDAR -> { moveTo(3f, 5f); lineTo(21f, 5f); lineTo(21f, 21f); lineTo(3f, 21f); close()
+                        moveTo(3f, 10f); lineTo(21f, 10f); moveTo(7f, 2f); lineTo(7f, 7f); moveTo(17f, 2f); lineTo(17f, 7f) }
+                    IosTab.TOOLS -> { moveTo(16f, 6f); curveTo(7f, 2f, 4f, 11f, 12f, 12f); curveTo(21f, 13f, 17f, 22f, 7f, 17f); moveTo(12f, 2f); lineTo(12f, 22f) }
+                    else -> for (y in listOf(5f, 12f, 19f)) { moveTo(3f, y); lineTo(21f, y) }
+                }
+            }
+        }.build()
+    }
+    Icon(vector, contentDescription = if (item == IosTab.CALENDAR) "Roster calendar" else null)
 }

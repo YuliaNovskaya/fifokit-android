@@ -149,7 +149,7 @@ internal fun IosRosterEditor(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete " + name.trim().ifBlank { "My Roster" } + "?") },
-            text = { Text("This roster will be deleted from this device.") },
+            text = { Text("This roster will be deleted. If it is shared, shared access will also stop.") },
             confirmButton = { TextButton(onClick = {
                 confirmDelete = false
                 initial.id?.let(onDelete)

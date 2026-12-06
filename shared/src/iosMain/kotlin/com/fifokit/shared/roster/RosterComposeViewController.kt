@@ -20,7 +20,7 @@ private val monthNames = listOf(
     "July", "August", "September", "October", "November", "December"
 )
 
-fun rosterComposeViewController(): UIViewController {
+fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRosterActions): UIViewController {
     val formatter = NSDateFormatter().apply { dateFormat = "yyyy-MM-dd" }
     val today = RosterStartDate.parseIso(formatter.stringFromDate(NSDate())) ?: RosterStartDate(2026, 11, 1)
     val store = IosRosterStore(NSUserDefaults.standardUserDefaults).apply { migrate(today) }
@@ -40,10 +40,13 @@ fun rosterComposeViewController(): UIViewController {
         val roster = active
         val editor: @Composable (IosRosterSnapshot) -> Unit = { initial ->
             IosRosterEditor(initial = initial, onCancel = ::closeEditor, onSave = { changes ->
-                active = store.save(changes)
+                val saved = store.save(changes)
+                active = saved
+                actions.rosterSaved(saved.transfer(store.sharingKey(requireNotNull(saved.id)), regions))
                 rosters = store.all()
                 closeEditor()
             }, onDelete = { id ->
+                actions.rosterDeleted(store.sharingKey(id))
                 active = store.delete(id)
                 rosters = store.all()
                 closeEditor()
@@ -52,26 +55,27 @@ fun rosterComposeViewController(): UIViewController {
 
         FifokitIosTheme {
             Surface(modifier = Modifier.fillMaxSize()) {
-                if (roster == null) {
-                    val initial = draft
-                    if (initial != null) Box(Modifier.fillMaxSize().safeDrawingPadding()) { editor(initial) }
-                    else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp)) {
-                        Button(onClick = { draft = IosRosterSnapshot(startDate = today) }) { Text("Create roster") }
-                    }
-                } else {
-                    IosAppShell(
-                        rosterName = roster.name, rosterStart = roster.startDate, schedule = roster.schedule,
+                val transfer = remember(roster, regions) {
+                    roster?.id?.let { roster.transfer(store.sharingKey(it), regions) }
+                }
+                IosAppShell(
+                        roster = roster, transfer = transfer, navigation = navigation, actions = actions,
+                        month = RosterStartDate(month.year, month.month, 1).toIsoString(),
                         holidayRegions = regions, onHolidayRegionsChanged = { selection ->
                             store.setRegions(selection)
                             regions = selection
+                            roster?.id?.let { actions.rosterSaved(roster.transfer(store.sharingKey(it), selection)) }
                         },
                         currentYear = today.year, isEditing = draft != null,
                         onLeaveEditor = { if (draft != null) closeEditor() },
-                        onEditRoster = { draft = roster }
+                        onEditRoster = { draft = roster ?: IosRosterSnapshot(startDate = today) }
                     ) {
                         val initial = draft
                         if (initial != null) editor(initial)
-                        else IosRosterCalendar(
+                        else if (roster == null) Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                            Button(onClick = { draft = IosRosterSnapshot(startDate = today) }) { Text("Create roster") }
+                            if (!navigation.signedIn) TextButton(onClick = { navigation.page = "account" }) { Text("Sign in") }
+                        } else IosRosterCalendar(
                             roster, rosters, regions, month, today, onMonth = { month = it },
                             onSelect = { selected ->
                                 selected.id?.let { store.activate(it) }
@@ -81,7 +85,6 @@ fun rosterComposeViewController(): UIViewController {
                             onNew = { draft = IosRosterSnapshot(startDate = today) }
                         )
                     }
-                }
             }
         }
     }

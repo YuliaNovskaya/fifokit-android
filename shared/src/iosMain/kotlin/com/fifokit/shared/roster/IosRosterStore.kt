@@ -74,6 +74,13 @@ internal class IosRosterStore(private val preferences: NSUserDefaults) {
         )
     }
 
+    fun sharingKey(id: Int): String {
+        val name = prefix(id) + "sharingKey"
+        return preferences.stringForKey(name) ?: platform.Foundation.NSUUID().UUIDString.also {
+            preferences.setObject(it, forKey = name)
+        }
+    }
+
     fun activate(id: Int) = preferences.setObject(id.toString(), forKey = activeKey)
 
     fun save(draft: IosRosterSnapshot): IosRosterSnapshot {
@@ -93,7 +100,7 @@ internal class IosRosterStore(private val preferences: NSUserDefaults) {
     fun delete(id: Int): IosRosterSnapshot? {
         val remaining = ids() - id
         preferences.setObject(remaining.joinToString(","), forKey = idsKey)
-        for (key in listOf("name", "start", "pattern", "periods", "region")) {
+        for (key in listOf("name", "start", "pattern", "periods", "region", "sharingKey")) {
             preferences.removeObjectForKey(prefix(id) + key)
         }
         for (key in listOf("name", "startDate", "pattern", "holidayRegion")) {
