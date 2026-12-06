@@ -43,6 +43,7 @@ internal fun IosAppShell(
     pattern: RosterPattern,
     holidayRegion: HolidayRegion,
     currentYear: Int,
+    onEditRoster: () -> Unit,
     rosterContent: @Composable () -> Unit
 ) {
     var tab by remember { mutableStateOf(IosTab.ROSTER) }
@@ -147,7 +148,7 @@ internal fun IosAppShell(
                         style = MaterialTheme.typography.bodySmall)
                     Button(
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { tab = IosTab.ROSTER }
+                        onClick = { tab = IosTab.ROSTER; onEditRoster() }
                     ) {
                         Text("Edit roster settings")
                     }
