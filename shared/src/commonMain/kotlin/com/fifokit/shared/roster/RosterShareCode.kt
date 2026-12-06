@@ -4,7 +4,8 @@ data class RosterShareData(
     val name: String,
     val startDate: RosterStartDate,
     val pattern: RosterPattern,
-    val region: HolidayRegion
+    val region: HolidayRegion,
+    val schedule: RosterSchedule = RosterSchedule(pattern)
 )
 
 /**
@@ -16,8 +17,9 @@ object RosterShareCode {
 
     fun encode(roster: RosterShareData): String {
         val name = roster.name.trim().ifBlank { "My Roster" }.take(80)
+        val extra = if (roster.schedule.custom) "|" + roster.schedule.encodePeriods() else ""
         return "$PREFIX${name.length}:$name|${roster.startDate.toIsoString()}|" +
-            "${roster.pattern.name}|${roster.region.name}"
+            "${roster.pattern.name}|${roster.region.name}$extra"
     }
 
     fun decode(text: String): RosterShareData? {
@@ -33,10 +35,11 @@ object RosterShareCode {
         val name = code.substring(nameStart, nameEnd)
         if (name.isBlank()) return null
         val fields = code.substring(nameEnd + 1).split('|')
-        if (fields.size != 3) return null
+        if (fields.size !in 3..4) return null
         val date = RosterStartDate.parseIso(fields[0]) ?: return null
         val pattern = RosterPattern.entries.firstOrNull { it.name == fields[1] } ?: return null
         val region = HolidayRegion.entries.firstOrNull { it.name == fields[2] } ?: return null
-        return RosterShareData(name, date, pattern, region)
+        val schedule = RosterSchedule.decode(pattern, fields.getOrNull(3).orEmpty()) ?: return null
+        return RosterShareData(name, date, pattern, region, schedule)
     }
 }

@@ -34,6 +34,7 @@ import platform.UIKit.UIPasteboard
 
 private const val PARTNER_NAME_KEY = "com.fifokit.together.partnerName"
 private const val PARTNER_START_KEY = "com.fifokit.together.partnerStart"
+private const val PARTNER_PERIODS_KEY = "com.fifokit.together.partnerPeriods"
 private const val PARTNER_PATTERN_KEY = "com.fifokit.together.partnerPattern"
 private const val PARTNER_REGION_KEY = "com.fifokit.together.partnerRegion"
 private val togetherMonths = listOf(
@@ -46,7 +47,7 @@ private val togetherMonths = listOf(
 internal fun TogetherScreen(
     myName: String,
     myStart: RosterStartDate,
-    myPattern: RosterPattern
+    mySchedule: RosterSchedule
 ) {
     val prefs = remember { NSUserDefaults.standardUserDefaults }
     val today = remember {
@@ -58,10 +59,11 @@ internal fun TogetherScreen(
         mutableStateOf(RosterStartDate.parseIso(prefs.stringForKey(PARTNER_START_KEY) ?: "")
             ?: myStart)
     }
-    var partnerPattern by remember {
-        mutableStateOf(RosterPattern.entries.firstOrNull {
-            it.name == prefs.stringForKey(PARTNER_PATTERN_KEY)
-        } ?: RosterPattern.TWO_ONE)
+    var partnerSchedule by remember {
+        val pattern = RosterPattern.entries.firstOrNull { it.name == prefs.stringForKey(PARTNER_PATTERN_KEY) }
+            ?: RosterPattern.TWO_ONE
+        mutableStateOf(RosterSchedule.decode(pattern, prefs.stringForKey(PARTNER_PERIODS_KEY).orEmpty())
+            ?: RosterSchedule(pattern))
     }
     var partnerRegion by remember {
         mutableStateOf(HolidayRegion.entries.firstOrNull {
@@ -73,13 +75,12 @@ internal fun TogetherScreen(
     var month by remember { mutableStateOf(CalendarMonth(today?.year ?: myStart.year, today?.month ?: myStart.month)) }
     var selectedDay by remember(month) { mutableStateOf<Int?>(null) }
 
-    val summary = remember(today, myStart, myPattern, partnerStart, partnerPattern) {
+    val summary = remember(today, myStart, mySchedule, partnerStart, partnerSchedule) {
         RosterOverlapCalculator.calculate(
             fromDate = today ?: myStart,
             myStart = myStart,
-            myPattern = myPattern,
-            partnerStart = partnerStart,
-            partnerPattern = partnerPattern
+            myPattern = mySchedule.pattern, partnerPattern = partnerSchedule.pattern,
+            partnerStart = partnerStart, mySchedule = mySchedule, partnerSchedule = partnerSchedule
         )
     }
 
@@ -100,11 +101,12 @@ internal fun TogetherScreen(
             } else {
                 partnerName = imported.name
                 partnerStart = imported.startDate
-                partnerPattern = imported.pattern
+                partnerSchedule = imported.schedule
+                prefs.setObject(partnerSchedule.encodePeriods(), forKey = PARTNER_PERIODS_KEY)
                 partnerRegion = imported.region
                 prefs.setObject(partnerName, forKey = PARTNER_NAME_KEY)
                 prefs.setObject(partnerStart.toIsoString(), forKey = PARTNER_START_KEY)
-                prefs.setObject(partnerPattern.name, forKey = PARTNER_PATTERN_KEY)
+                prefs.setObject(partnerSchedule.pattern.name, forKey = PARTNER_PATTERN_KEY)
                 prefs.setObject(partnerRegion.name, forKey = PARTNER_REGION_KEY)
                 importMessage = "Imported roster: ${imported.name}"
             }
@@ -147,10 +149,11 @@ internal fun TogetherScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for (pattern in RosterPattern.entries) {
                 TextButton(onClick = {
-                    partnerPattern = pattern
+                    partnerSchedule = RosterSchedule(pattern)
+                    prefs.removeObjectForKey(PARTNER_PERIODS_KEY)
                     prefs.setObject(pattern.name, forKey = PARTNER_PATTERN_KEY)
                 }) {
-                    Text(pattern.label, color = if (pattern == partnerPattern) FifoOrange else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(pattern.label, color = if (!partnerSchedule.custom && pattern == partnerSchedule.pattern) FifoOrange else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -180,9 +183,9 @@ internal fun TogetherScreen(
         TogetherMonthGrid(
             month = month,
             myStart = myStart,
-            myPattern = myPattern,
+            mySchedule = mySchedule,
             partnerStart = partnerStart,
-            partnerPattern = partnerPattern,
+            partnerSchedule = partnerSchedule,
             selectedDay = selectedDay,
             onDaySelected = { selectedDay = it }
         )
@@ -191,10 +194,10 @@ internal fun TogetherScreen(
             fun status(value: Boolean?): String = when (value) {
                 true -> "Work"
                 false -> "Off"
-                null -> "Not started"
+                null -> "Outside roster"
             }
-            Text("${date.toIsoString()}: $myName ${status(RosterOverlapCalculator.isWorkDay(date, myStart, myPattern))}, " +
-                "$partnerName ${status(RosterOverlapCalculator.isWorkDay(date, partnerStart, partnerPattern))}")
+            Text("${date.toIsoString()}: $myName ${status(mySchedule.workOn(date, myStart))}, " +
+                "$partnerName ${status(partnerSchedule.workOn(date, partnerStart))}")
         }
         Text(
             "Partner roster codes are static snapshots. Cloud invitations and live syncing are not yet connected.",

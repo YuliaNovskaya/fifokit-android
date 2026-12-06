@@ -1,5 +1,12 @@
 package com.fifokit.shared.roster
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,10 +36,32 @@ import com.fifokit.shared.finance.IosAnnualEarningsScreen
 import com.fifokit.shared.finance.IosFinancialGoalScreen
 import platform.UIKit.UIPasteboard
 
+private val editIcon = ImageVector.Builder(
+    name = "Edit", defaultWidth = 24.dp, defaultHeight = 24.dp,
+    viewportWidth = 24f, viewportHeight = 24f
+).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(3f, 17.25f)
+        lineTo(3f, 21f)
+        lineTo(6.75f, 21f)
+        lineTo(17.81f, 9.94f)
+        lineTo(14.06f, 6.19f)
+        close()
+        moveTo(20.71f, 7.04f)
+        lineTo(18.88f, 8.87f)
+        lineTo(15.13f, 5.12f)
+        lineTo(16.96f, 3.29f)
+        curveTo(17.35f, 2.9f, 17.98f, 2.9f, 18.37f, 3.29f)
+        lineTo(20.71f, 5.63f)
+        curveTo(21.1f, 6.02f, 21.1f, 6.65f, 20.71f, 7.04f)
+        close()
+    }
+}.build()
+
 private enum class IosToolsPage { MENU, PAY, ANNUAL, GOAL }
 
 private enum class IosTab(val label: String) {
-    ROSTER("Roster"), TOGETHER("Together"), TOOLS("Tools"), SETTINGS("Settings")
+    EDIT("Edit"), ROSTER("Roster"), TOGETHER("Together"), TOOLS("Tools"), SETTINGS("More")
 }
 
 /** iOS navigation shell. Individual Android tools will be migrated in later batches. */
@@ -40,8 +69,11 @@ private enum class IosTab(val label: String) {
 internal fun IosAppShell(
     rosterName: String,
     rosterStart: RosterStartDate,
-    pattern: RosterPattern,
-    holidayRegion: HolidayRegion,
+    schedule: RosterSchedule,
+    holidayRegions: Set<HolidayRegion>,
+    onHolidayRegionsChanged: (Set<HolidayRegion>) -> Unit,
+    isEditing: Boolean,
+    onLeaveEditor: () -> Unit,
     currentYear: Int,
     onEditRoster: () -> Unit,
     rosterContent: @Composable () -> Unit
@@ -55,9 +87,21 @@ internal fun IosAppShell(
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 for (item in IosTab.entries) {
                     NavigationBarItem(
-                        selected = tab == item,
-                        onClick = { tab = item; if (item != IosTab.TOOLS) toolsPage = IosToolsPage.MENU },
-                        icon = { Text(item.label.take(1), color = if (tab == item) FifoOrange else MaterialTheme.colorScheme.onSurfaceVariant) },
+                        selected = if (isEditing) item == IosTab.EDIT else tab == item,
+                        onClick = {
+                            if (item == IosTab.EDIT) {
+                                tab = IosTab.ROSTER
+                                if (!isEditing) onEditRoster()
+                            } else {
+                                onLeaveEditor()
+                                tab = item
+                            }
+                            if (item != IosTab.TOOLS) toolsPage = IosToolsPage.MENU
+                        },
+                        icon = {
+                            if (item == IosTab.EDIT) Icon(editIcon, contentDescription = null)
+                            else Text(item.label.take(1))
+                        },
                         label = { Text(item.label) }
                     )
                 }
@@ -65,27 +109,27 @@ internal fun IosAppShell(
         }
     ) { padding ->
         when (tab) {
-            IosTab.ROSTER -> {
+            IosTab.EDIT, IosTab.ROSTER -> {
                 Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                     rosterContent()
                 }
             }
             IosTab.TOGETHER -> {
                 Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    TogetherScreen(myName = rosterName, myStart = rosterStart, myPattern = pattern)
+                    TogetherScreen(myName = rosterName, myStart = rosterStart, mySchedule = schedule)
                 }
             }
             IosTab.TOOLS -> {
                 Box(modifier = Modifier.fillMaxSize().padding(padding)) {
                     when (toolsPage) {
                         IosToolsPage.PAY -> IosPayCalculatorScreen(
-                            pattern = pattern,
+                            schedule = schedule,
                             rosterStart = rosterStart,
                             year = currentYear,
                             onBack = { toolsPage = IosToolsPage.MENU }
                         )
                         IosToolsPage.ANNUAL -> IosAnnualEarningsScreen(
-                            pattern = pattern,
+                            schedule = schedule,
                             rosterStart = rosterStart,
                             initialYear = currentYear,
                             onBack = { toolsPage = IosToolsPage.MENU }
@@ -126,14 +170,14 @@ internal fun IosAppShell(
                         Text("Active roster", style = MaterialTheme.typography.titleMedium)
                         Text(rosterName, color = FifoOrange)
                         Text("Start date: ${rosterStart.toIsoString()}")
-                        Text("Pattern: ${pattern.label}")
-                        Text("Holiday region: ${holidayRegion.displayName}")
+                        Text("Pattern: ${schedule.label}")
                     }
                     Button(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             val code = RosterShareCode.encode(
-                                RosterShareData(rosterName, rosterStart, pattern, holidayRegion)
+                                RosterShareData(rosterName, rosterStart, schedule.pattern,
+                                    holidayRegions.firstOrNull() ?: HolidayRegion.WA, schedule)
                             )
                             UIPasteboard.generalPasteboard.string = code
                             rosterCodeCopied = true
@@ -146,11 +190,27 @@ internal fun IosAppShell(
                     }
                     Text("Sharing codes are snapshots; later edits do not update the recipient's roster.",
                         style = MaterialTheme.typography.bodySmall)
-                    Button(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { tab = IosTab.ROSTER; onEditRoster() }
-                    ) {
-                        Text("Edit roster settings")
+                    Text("Public holidays", style = MaterialTheme.typography.titleMedium)
+                    Text("Show public holidays for:")
+                    for (row in HolidayRegion.entries.chunked(4)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            for (region in row) {
+                                val selected = region in holidayRegions
+                                val toggle = {
+                                    onHolidayRegionsChanged(if (selected) holidayRegions - region else holidayRegions + region)
+                                }
+                                val buttonModifier = Modifier.weight(1f)
+                                if (selected) {
+                                    Button(onClick = toggle, modifier = buttonModifier,
+                                        contentPadding = PaddingValues(4.dp)) { Text(region.name) }
+                                } else {
+                                    OutlinedButton(onClick = toggle, modifier = buttonModifier,
+                                        contentPadding = PaddingValues(4.dp)) { Text(region.name) }
+                                }
+                            }
+                        }
                     }
                 }
             }

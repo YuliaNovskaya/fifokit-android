@@ -23,9 +23,9 @@ import androidx.compose.ui.unit.dp
 internal fun TogetherMonthGrid(
     month: CalendarMonth,
     myStart: RosterStartDate,
-    myPattern: RosterPattern,
+    mySchedule: RosterSchedule,
     partnerStart: RosterStartDate,
-    partnerPattern: RosterPattern,
+    partnerSchedule: RosterSchedule,
     selectedDay: Int?,
     onDaySelected: (Int) -> Unit
 ) {
@@ -47,8 +47,8 @@ internal fun TogetherMonthGrid(
                         Spacer(Modifier.weight(1f).aspectRatio(1f))
                     } else {
                         val date = RosterStartDate(month.year, month.month, day)
-                        val mine = RosterOverlapCalculator.isWorkDay(date, myStart, myPattern)
-                        val partner = RosterOverlapCalculator.isWorkDay(date, partnerStart, partnerPattern)
+                        val mine = mySchedule.workOn(date, myStart)
+                        val partner = partnerSchedule.workOn(date, partnerStart)
                         val color = when {
                             mine == null || partner == null -> MaterialTheme.colorScheme.surface
                             mine == false && partner == false -> MaterialTheme.colorScheme.primaryContainer

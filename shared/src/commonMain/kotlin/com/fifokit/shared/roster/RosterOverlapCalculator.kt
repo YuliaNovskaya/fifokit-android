@@ -30,7 +30,9 @@ object RosterOverlapCalculator {
         myPattern: RosterPattern,
         partnerStart: RosterStartDate,
         partnerPattern: RosterPattern,
-        daysToCheck: Int = 90
+        daysToCheck: Int = 90,
+        mySchedule: RosterSchedule = RosterSchedule(myPattern),
+        partnerSchedule: RosterSchedule = RosterSchedule(partnerPattern)
     ): RosterOverlapSummary {
         require(daysToCheck in 1..366)
         val periods = mutableListOf<SharedOffPeriod>()
@@ -52,8 +54,8 @@ object RosterOverlapCalculator {
 
         for (index in 0 until daysToCheck) {
             val date = RosterStartDate.fromEpochMillis(fromDate.toEpochMillis() + index * 86_400_000L)
-            val myWork = isWorkDay(date, myStart, myPattern)
-            val partnerWork = isWorkDay(date, partnerStart, partnerPattern)
+            val myWork = mySchedule.workOn(date, myStart)
+            val partnerWork = partnerSchedule.workOn(date, partnerStart)
             if (myWork == false && partnerWork == false) {
                 sharedOffDays++
                 if (first == null) first = date

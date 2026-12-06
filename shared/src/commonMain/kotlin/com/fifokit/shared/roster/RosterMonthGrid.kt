@@ -37,7 +37,8 @@ fun RosterMonthGrid(
     isPublicHoliday: (Int) -> Boolean = { false },
     selectedDay: Int? = null,
     onDaySelected: (Int) -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    schedule: RosterSchedule = RosterSchedule(pattern)
 ) {
     require(daysInMonth in 28..31)
     require(firstWeekday in 0..6)
@@ -60,13 +61,15 @@ fun RosterMonthGrid(
                         Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
                     } else {
                         val dayOffset = firstDayOffset + day - 1
-                        val isScheduled = dayOffset >= 0L
-                        val isWork = isScheduled && RosterCalculator.isWorkDay(dayOffset, pattern)
+                        val period = schedule.status(dayOffset)?.period
+                        val isScheduled = period != null
+                        val isWork = isScheduled && period?.type != PeriodType.OFF
                         val isStartDate = dayOffset == 0L
                         val isToday = dayOffset == todayDayOffset
                         val holiday = isPublicHoliday(day)
                         val background = when {
                             !isScheduled -> MaterialTheme.colorScheme.surface
+                            period?.type == PeriodType.NIGHT -> MaterialTheme.colorScheme.secondaryContainer
                             isWork -> MaterialTheme.colorScheme.primaryContainer
                             else -> MaterialTheme.colorScheme.surfaceVariant
                         }
@@ -101,6 +104,9 @@ fun RosterMonthGrid(
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(day.toString(), style = MaterialTheme.typography.bodyMedium)
+                                if (period?.type == PeriodType.DAY || period?.type == PeriodType.NIGHT) {
+                                    Text(if (period.type == PeriodType.DAY) "D" else "N", style = MaterialTheme.typography.labelSmall)
+                                }
                                 if (holiday) {
                                     Text(
                                         "PH",
@@ -115,7 +121,8 @@ fun RosterMonthGrid(
             }
         }
         Text(
-            "Work: highlighted   Off: neutral   Before start: blank",
+            if (schedule.custom) "D: day shift   N: night shift   Outside roster: blank"
+            else "Work: highlighted   Off: neutral   Before start: blank",
             style = MaterialTheme.typography.labelSmall
         )
     }

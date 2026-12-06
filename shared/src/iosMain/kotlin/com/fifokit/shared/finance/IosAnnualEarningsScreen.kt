@@ -23,7 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.fifokit.shared.roster.RosterPattern
+import com.fifokit.shared.roster.RosterSchedule
 import com.fifokit.shared.roster.RosterStartDate
 import kotlin.math.roundToLong
 import platform.Foundation.NSUserDefaults
@@ -35,7 +35,7 @@ private fun annualMoney(amount: Double): String {
 
 @Composable
 internal fun IosAnnualEarningsScreen(
-    pattern: RosterPattern,
+    schedule: RosterSchedule,
     rosterStart: RosterStartDate,
     initialYear: Int,
     onBack: () -> Unit
@@ -59,7 +59,7 @@ internal fun IosAnnualEarningsScreen(
     ) {
         TextButton(onClick = onBack) { Text("Back to Tools") }
         Text("Annual Earnings", style = MaterialTheme.typography.headlineMedium)
-        Text("Active roster: ${pattern.label}   Start: ${rosterStart.toIsoString()}")
+        Text("Active roster: ${schedule.label}   Start: ${rosterStart.toIsoString()}")
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { if (year > 1) { year--; earnings = null } }) { Text("Previous year") }
             Text(year.toString(), style = MaterialTheme.typography.titleLarge)
@@ -111,7 +111,7 @@ internal fun IosAnnualEarningsScreen(
             }
             if (error == null) {
                 earnings = FinanceCalculator.calculateAnnualEarnings(
-                    PayInput(rateType, r!!, h!!, a!!), pattern, rosterStart, year
+                    PayInput(rateType, r!!, h!!, a!!), schedule, rosterStart, year
                 )
                 prefs.setObject(rateType.name, forKey = "com.fifokit.finance.rateType")
                 prefs.setObject(rate, forKey = "com.fifokit.finance.rate")

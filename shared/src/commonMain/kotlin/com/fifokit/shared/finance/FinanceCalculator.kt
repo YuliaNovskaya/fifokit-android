@@ -2,6 +2,8 @@ package com.fifokit.shared.finance
 
 import com.fifokit.shared.roster.CalendarMonth
 import com.fifokit.shared.roster.RosterCalculator
+import com.fifokit.shared.roster.RosterSchedule
+import com.fifokit.shared.roster.PeriodType
 import com.fifokit.shared.roster.RosterPattern
 import com.fifokit.shared.roster.RosterStartDate
 
@@ -46,6 +48,21 @@ object FinanceCalculator {
         workDays: Int,
         offDays: Int,
         year: Int
+    ): EarningsResult = calculate(input, rosterStartDate, year) { offset ->
+        RosterCalculator.isWorkDay(offset, workDays, offDays)
+    }
+
+    fun calculateAnnualEarnings(
+        input: PayInput, schedule: RosterSchedule, rosterStartDate: RosterStartDate, year: Int
+    ): EarningsResult {
+        if (!schedule.custom) return calculateAnnualEarnings(input, schedule.pattern, rosterStartDate, year)
+        return calculate(input, rosterStartDate, year) { offset ->
+            schedule.status(offset)?.period?.let { it.type != PeriodType.OFF } == true
+        }
+    }
+
+    private fun calculate(
+        input: PayInput, rosterStartDate: RosterStartDate, year: Int, isWork: (Long) -> Boolean
     ): EarningsResult {
         require(input.rate.isFinite() && input.rate > 0.0)
         require(input.hoursPerWorkDay.isFinite() && input.hoursPerWorkDay > 0.0)
@@ -57,7 +74,7 @@ object FinanceCalculator {
         )
         val daysInYear = (1..12).sumOf { CalendarMonth(year, it).daysInMonth }
         val workDaysPerYear = (0 until daysInYear).count {
-            RosterCalculator.isWorkDay(firstDayOffset + it, workDays, offDays)
+            isWork(firstDayOffset + it)
         }
         val workHoursPerYear = workDaysPerYear * input.hoursPerWorkDay
         val base = when (input.rateType) {
