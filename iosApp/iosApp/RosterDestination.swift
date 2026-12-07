@@ -10,7 +10,9 @@ struct RosterDestination: View {
     let month: String
     let invite: String
     var body: some View {
-        if page == "annualEarningsPro" {
+        if page == "settings" {
+            MoreSettingsView(services: services)
+        } else if page == "annualEarningsPro" {
             RosterProView(services: services,
                           detail: "Estimate yearly work days, hours and gross earnings with FIFOKIT Pro.",
                           onClose: { services.navigation.openPay() })
@@ -28,43 +30,76 @@ struct RosterDestination: View {
                     else if page == "accept" { AcceptRosterView(services: services, invite: invite) }
                 }
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Back") { services.navigation.closePage() } } }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Back") { services.navigation.closePage() }.disabled(services.accountOperation != nil)
+                    }
+                }
             }
             .id(services.user?.uid ?? "signed-out")
         }
     }
 }
 
-private struct RosterAccount: View {
+struct RosterAccount: View {
     @ObservedObject var services: RosterServices
+    var onSignedIn: (() -> Void)? = nil
     @State private var problem: String?
-    @State private var busy = false
+    @State private var signingIn = false
+    @State private var confirmDelete = false
+
+    private func perform(_ operation: String) {
+        problem = nil
+        Task {
+            do { try await services.performAccountOperation(operation) }
+            catch { problem = error.localizedDescription }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if let user = services.user {
-                Text(user.email ?? user.displayName ?? "Signed in")
+                Text("Signed in").font(.headline)
+                if let name = user.displayName, !name.isEmpty { Text(name) }
+                if let email = user.email { Text(email) }
+                Button(services.accountOperation == "sync" ? "Syncing..." : "Sync now") { perform("sync") }
+                if let time = services.preferences.date("sync", owner: user.uid) {
+                    Text("Last sync: " + time.formatted(date: .abbreviated, time: .shortened))
+                }
+                Button(services.accountOperation == "backup" ? "Backing up..." : "Back up now") { perform("backup") }
+                if let time = services.preferences.date("backup", owner: user.uid) {
+                    Text("Last backup: " + time.formatted(date: .abbreviated, time: .shortened))
+                }
                 Button("Sign out") {
-                    do { try services.signOut() } catch { problem = error.localizedDescription }
+                    do {
+                        try services.signOut()
+                        problem = nil
+                        if onSignedIn == nil { services.navigation.closePage() }
+                    }
+                    catch { problem = error.localizedDescription }
+                }
+                Button(services.accountOperation == "delete" ? "Deleting account..." : "Delete account", role: .destructive) {
+                    confirmDelete = true
                 }
             } else {
-                Button("Sign in with Google") {
-                    busy = true
+                Text("Sign in to back up and sync your FIFOKIT data")
+                Button("Continue with Google") {
+                    signingIn = true
+                    problem = nil
                     Task {
-                        defer { busy = false }
-                        do { try await services.signIn() } catch { problem = error.localizedDescription }
+                        do { try await services.signIn(); onSignedIn?() } catch { problem = error.localizedDescription }
+                        signingIn = false
                     }
-                }.buttonStyle(.borderedProminent).disabled(busy)
+                }.buttonStyle(.borderedProminent).disabled(signingIn)
             }
-            if let problem { Text(problem).foregroundStyle(.red) }
-            if services.user != nil, let issue = services.financeSyncError {
-                Text(issue).foregroundStyle(.red)
-                Button("Retry finance sync") { services.requestFinanceSync() }
-            }
-            if let issue = services.syncError {
-                Text(issue).foregroundStyle(.red)
-                Button("Retry roster sync") { Task { await services.flush() } }
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding()
+            if let issue = problem ?? services.syncError ?? services.financeSyncError { Text(issue).foregroundStyle(.red) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading).padding()
+        .disabled(services.accountOperation != nil)
+        .alert("Delete account?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) { perform("delete") }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("This permanently deletes your FIFOKIT cloud data and account.") }
     }
 }
 
@@ -120,8 +155,7 @@ private struct ShareRosterView: View {
                                 Task {
                                     defer { busy = false }
                                     do {
-                                        let (cloud, _) = try services.cloud()
-                                        try await cloud.remove(row); url = nil; try await refresh()
+                                        try await services.removeAccess(row); url = nil; try await refresh()
                                     } catch { issue = error.localizedDescription }
                                 }
                             }.disabled(busy)
@@ -165,8 +199,7 @@ private struct AcceptRosterView: View {
                     Task {
                         defer { busy = false }
                         do {
-                            let (cloud, uid) = try services.cloud()
-                            try await cloud.accept(invite, viewer: uid)
+                            try await services.acceptInvite(invite)
                             accepted = true; issue = nil
                         } catch { issue = error.localizedDescription }
                     }
@@ -218,50 +251,81 @@ private struct ReceivedRostersView: View {
 struct RosterProView: View {
     @ObservedObject var services: RosterServices
     var detail = "Share with up to 5 people and export 3-month, 6-month and annual PDFs."
+    var settings = false
     var onClose: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var products: [Product] = []
     @State private var issue: String?
     @State private var busy = false
+    @State private var manage = false
     private func close() { if let onClose { onClose() } else { dismiss() } }
+
+    private func buy(_ product: Product) {
+        busy = true
+        issue = nil
+        Task {
+            defer { busy = false }
+            do {
+                switch try await product.purchase() {
+                case .success(.verified(let transaction)):
+                    await services.refreshPro()
+                    await transaction.finish()
+                    if services.isPro && !settings { close() }
+                case .success(.unverified(_, _)): issue = "The purchase could not be verified."
+                case .pending: issue = "Purchase pending"
+                case .userCancelled: issue = "Purchase cancelled"
+                @unknown default: break
+                }
+            } catch { issue = error.localizedDescription }
+        }
+    }
+    private func plan(_ title: String, unit: Product.SubscriptionPeriod.Unit) -> some View {
+        let product = products.first { $0.subscription?.subscriptionPeriod.unit == unit && $0.subscription?.subscriptionPeriod.value == 1 }
+        return Button(product.map { title + " - " + $0.displayPrice } ?? title) { if let product { buy(product) } }
+            .buttonStyle(.borderedProminent).disabled(product == nil || busy)
+    }
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(detail)
-                ForEach(products, id: \.id) { product in
-                    Button(product.displayName + " · " + product.displayPrice) {
-                        busy = true
-                        Task {
-                            defer { busy = false }
-                            do {
-                                switch try await product.purchase() {
-                                case .success(.verified(let transaction)):
-                                    await services.refreshPro(); await transaction.finish()
-                                    if services.isPro { close() }
-                                case .success(.unverified(_, _)): issue = "The purchase could not be verified."
-                                case .pending: issue = "Purchase is pending approval."
-                                case .userCancelled: break
-                                @unknown default: break
-                                }
-                            } catch { issue = error.localizedDescription }
-                        }
-                    }.buttonStyle(.borderedProminent).disabled(busy)
-                }
-                Button("Restore purchases") {
-                    Task {
-                        do {
-                            try await AppStore.sync(); await services.refreshPro()
-                            if services.isPro { close() } else { issue = "No active FIFOKIT Pro subscription was found." }
-                        } catch { issue = error.localizedDescription }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if settings {
+                        Text("Upgrade to FIFOKIT Pro").font(.headline)
+                        Text("Unlock Pro features:")
+                        ForEach(["Multiple rosters", "Yearly roster view", "Advanced reminders", "Detailed financial tools",
+                                 "Job and pay comparison", "Saved financial scenarios"], id: \.self) { Text($0) }
+                    } else { Text(detail) }
+                    if services.isPro {
+                        Text("FIFOKIT Pro is active")
+                        Button("Manage subscription") { manage = true }
+                    } else {
+                        plan("Monthly", unit: .month)
+                        plan("Annual", unit: .year)
+                        Button("Restore purchases") {
+                            busy = true
+                            Task {
+                                defer { busy = false }
+                                do {
+                                    try await AppStore.sync()
+                                    await services.refreshPro()
+                                    if services.isPro {
+                                        issue = nil
+                                        if !settings { close() }
+                                    } else { issue = "No active FIFOKIT Pro subscription was found." }
+                                } catch { issue = error.localizedDescription }
+                            }
+                        }.disabled(busy)
                     }
-                }
-                if let issue { Text(issue) }
-            }.padding().navigationTitle("FIFOKIT Pro")
-                .toolbar { Button("Close") { close() } }
-        }.task {
+                    if let issue { Text(issue) }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding()
+            }.navigationTitle("FIFOKIT Pro").navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button(settings ? "Back" : "Close") { close() } }
+        }
+        .manageSubscriptionsSheet(isPresented: $manage)
+        .onChange(of: services.isPro) { _, active in if active { issue = nil } }
+        .task {
             do {
-                products = try await Product.products(for: services.productIDs).sorted { $0.price < $1.price }
-                if products.isEmpty { issue = "FIFOKIT Pro subscriptions are not available in this build." }
+                products = try await Product.products(for: services.productIDs)
+                if products.isEmpty && !services.isPro { issue = "FIFOKIT Pro subscriptions are not available in this build." }
             } catch { issue = error.localizedDescription }
         }
     }

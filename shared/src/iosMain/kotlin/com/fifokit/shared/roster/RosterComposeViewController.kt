@@ -32,6 +32,12 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
         var draft by remember { mutableStateOf<IosRosterSnapshot?>(null) }
         var month by remember { mutableStateOf(currentMonth) }
 
+        LaunchedEffect(navigation.settingsRevision) {
+            active = store.active()
+            rosters = store.all()
+            regions = store.regions()
+        }
+
         fun closeEditor() {
             draft = null
             month = currentMonth
@@ -46,8 +52,9 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
                 rosters = store.all()
                 closeEditor()
             }, onDelete = { id ->
-                actions.rosterDeleted(store.sharingKey(id))
+                val key = store.sharingKey(id)
                 active = store.delete(id)
+                actions.rosterDeleted(key)
                 rosters = store.all()
                 closeEditor()
             })
@@ -61,11 +68,7 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
                 IosAppShell(
                         roster = roster, transfer = transfer, navigation = navigation, actions = actions,
                         month = RosterStartDate(month.year, month.month, 1).toIsoString(),
-                        holidayRegions = regions, onHolidayRegionsChanged = { selection ->
-                            store.setRegions(selection)
-                            regions = selection
-                            roster?.id?.let { actions.rosterSaved(roster.transfer(store.sharingKey(it), selection)) }
-                        },
+                        holidayRegions = regions,
                         isEditing = draft != null,
                         onLeaveEditor = { if (draft != null) closeEditor() },
                         onEditRoster = { draft = roster ?: IosRosterSnapshot(startDate = today) }
@@ -79,6 +82,7 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
                             roster, rosters, regions, month, today, onMonth = { month = it },
                             onSelect = { selected ->
                                 selected.id?.let { store.activate(it) }
+                                actions.selectionChanged()
                                 active = selected
                                 month = currentMonth
                             },

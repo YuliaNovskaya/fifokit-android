@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import Network
 import UIKit
 import FirebaseCore
 import FirebaseAuth
@@ -14,6 +15,18 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     @Published private(set) var user: User?
     @Published private(set) var isPro = false
     @Published private(set) var syncError: String?
+    let preferences = MorePreferences()
+    lazy var reminders = RosterReminders(preferences)
+    @Published private(set) var accountOperation: String?
+    private let network = NWPathMonitor()
+    private var online = false
+    private var autoSyncRunning = false
+    private var autoSyncRequested = false
+    private var sharingWrites = 0
+    private var receivedTask: Task<Void, Never>?
+    private var deletionPending: Bool {
+        user.map { defaults.bool(forKey: "com.fifokit.deleting." + $0.uid) } ?? false
+    }
     private var listener: AuthStateDidChangeListenerHandle?
     private var updates: Task<Void, Never>?
     private let finance = FinanceStore()
@@ -34,15 +47,33 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
             FirebaseApp.configure(options: options)
         }
         if FirebaseApp.app() != nil {
+            reminders.changeAccount(Auth.auth().currentUser?.uid)
+            network.pathUpdateHandler = { [weak self] path in
+                let connected = path.status == .satisfied
+                Task { @MainActor in
+                    guard let self else { return }
+                    let reconnected = connected && !self.online
+                    self.online = connected
+                    if reconnected { self.requestAccountSync() }
+                }
+            }
+            network.start(queue: DispatchQueue(label: "com.fifokit.connectivity"))
             listener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
                 Task { @MainActor in
                     guard let self else { return }
                     self.finance.switchAccount(to: user?.uid)
                     self.navigation.changeFinanceSession(identifier: user?.uid ?? "")
+                    self.receivedTask?.cancel()
+                    if self.user?.uid != user?.uid {
+                        self.syncError = nil
+                        self.financeSyncError = nil
+                    }
                     self.user = user
+                    self.reminders.changeAccount(user?.uid)
+                    if let uid = user?.uid { self.preferences.bindGuestSettings(to: uid) }
+                    self.refreshReceivedReminders()
                     self.navigation.updateSession(authenticated: user != nil)
-                    self.requestFinanceSync()
-                    await self.flush()
+                    self.requestAccountSync()
                 }
             }
         }
@@ -64,11 +95,23 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
             if case .verified(let receipt) = value, productIDs.contains(receipt.productID),
                receipt.revocationDate == nil, !receipt.isUpgraded { found = true }
         }
+        #if DEBUG
+        if let override = defaults.object(forKey: "com.fifokit.debug.pro") as? Bool { found = override }
+        #endif
         isPro = found
         navigation.updatePro(active: found)
     }
 
-    func signIn() async throws {
+    #if DEBUG
+    func toggleDebugPro() {
+        let active = !isPro
+        defaults.set(active, forKey: "com.fifokit.debug.pro")
+        isPro = active
+        navigation.updatePro(active: active)
+    }
+    #endif
+
+    private func googleCredential() async throws -> AuthCredential {
         guard let options = FirebaseApp.app()?.options, let clientID = options.clientID else {
             throw SharingError("Google sign-in is not configured for this iOS build.")
         }
@@ -86,14 +129,19 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
         GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
         let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenter)
         guard let token = result.user.idToken?.tokenString else { throw SharingError("Google sign-in did not finish.") }
-        let credential = GoogleAuthProvider.credential(withIDToken: token, accessToken: result.user.accessToken.tokenString)
+        return GoogleAuthProvider.credential(withIDToken: token, accessToken: result.user.accessToken.tokenString)
+    }
+
+    func signIn() async throws {
+        let credential = try await googleCredential()
         _ = try await Auth.auth().signIn(with: credential)
     }
 
     func signOut() throws {
+        guard accountOperation == nil else { throw SharingError("An account operation is in progress.") }
         try Auth.auth().signOut()
         GIDSignIn.sharedInstance.signOut()
-        navigation.closePage()
+        reminders.changeAccount(nil)
     }
 
     func open(_ url: URL) {
@@ -101,6 +149,7 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
             if FirebaseApp.app() != nil { _ = GIDSignIn.sharedInstance.handle(url) }
             return
         }
+        guard accountOperation == nil else { return }
         let parts = url.path.split(separator: "/")
         guard url.host?.lowercased() == "fifokit.com" else { return }
         if parts == ["app", "finance"] { navigation.openPay(); return }
@@ -122,12 +171,13 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     }
 
     func requestFinanceSync() {
+        guard !deletionPending, accountOperation != "delete" else { return }
         financeSyncRequested = true
-        guard !financeSyncRunning, user != nil else { return }
+        guard !financeSyncRunning, !autoSyncRunning, user != nil, accountOperation == nil else { return }
         financeSyncRunning = true
         Task {
             defer { financeSyncRunning = false }
-            while financeSyncRequested, let owner = user?.uid {
+            while financeSyncRequested, accountOperation == nil, !deletionPending, let owner = user?.uid {
                 financeSyncRequested = false
                 do {
                     try await finance.sync(owner: owner, db: Firestore.firestore())
@@ -152,6 +202,9 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     }
 
     func createInvite(_ roster: IosRosterData) async throws -> URL {
+        guard accountOperation == nil, !deletionPending else { throw SharingError("An account operation is in progress.") }
+        sharingWrites += 1
+        defer { sharingWrites -= 1 }
         let (cloud, owner) = try self.cloud()
         if let existing = defaults.string(forKey: ownerKey(roster.key)), existing != owner {
             throw SharingError("Sign in to the account that originally shared this roster.")
@@ -160,6 +213,7 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
         guard user?.uid == owner else { throw SharingError("Your account changed. Please try again.") }
         defaults.set(owner, forKey: ownerKey(roster.key))
         let publication = RosterPublication(owner: owner, roster: roster)
+        preferences.record("roster." + roster.key, at: publication.timestamp)
         outbox[roster.key] = publication
         // Await publication before granting anyone access to this roster.
         await flush()
@@ -170,19 +224,185 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     }
 
     func rosterSaved(roster: IosRosterData) {
-        guard let owner = defaults.string(forKey: ownerKey(roster.key)) else { return }
-        outbox[roster.key] = RosterPublication(owner: owner, roster: roster)
+        preferences.rosterEdited()
+        preferences.record("roster." + roster.key)
+        selectionChanged()
+        guard let owner = defaults.string(forKey: ownerKey(roster.key)) ?? user?.uid else { return }
+        bindRoster(roster.key, owner: owner)
+        outbox[roster.key] = RosterPublication(owner: owner, roster: roster, updatedAt: preferences.stamp("roster." + roster.key))
         Task { await flush() }
     }
 
     func rosterDeleted(key: String) {
-        guard let owner = defaults.string(forKey: ownerKey(key)) else { return }
+        preferences.record("roster." + key)
+        selectionChanged()
+        guard let owner = defaults.string(forKey: ownerKey(key)) ?? user?.uid else { return }
         outbox[key] = RosterPublication(deleting: key, owner: owner)
         Task { await flush() }
     }
 
+    func pendingRemoval(_ key: String, owner: String) -> Bool {
+        outbox[key].map { $0.owner == owner && $0.removed } ?? false
+    }
+
+    private func requestAccountSync() {
+        guard user != nil, !deletionPending else { return }
+        autoSyncRequested = true
+        guard accountOperation == nil, !autoSyncRunning else { return }
+        autoSyncRunning = true
+        Task {
+            defer {
+                autoSyncRunning = false
+                if financeSyncRequested { requestFinanceSync() }
+            }
+            while autoSyncRequested, let account = user, accountOperation == nil, !deletionPending {
+                autoSyncRequested = false
+                let uid = account.uid
+                do {
+                    while financeSyncRunning || draining { try await Task.sleep(nanoseconds: 40_000_000) }
+                    try checkSession(uid)
+                    if accountOperation != nil { break }
+                    try await syncAccountProfile(account)
+                    await flush()
+                    try checkSession(uid)
+                    if let syncError { throw SharingError(syncError) }
+                    try await syncSettingsAndRosters(owner: uid, backup: false)
+                    try checkSession(uid)
+                    try await finance.sync(owner: uid, db: Firestore.firestore())
+                    try checkSession(uid)
+                    preferences.finished("sync", owner: uid)
+                    financeSyncError = nil
+                    navigation.financeChanged()
+                    refreshReceivedReminders()
+                } catch {
+                    if user?.uid == uid { syncError = error.localizedDescription }
+                }
+                navigation.settingsChanged()
+                objectWillChange.send()
+            }
+        }
+    }
+
+    func canSync(_ key: String, owner: String) -> Bool {
+        defaults.string(forKey: ownerKey(key)).map { $0 == owner } ?? true
+    }
+
+    func bindRoster(_ key: String, owner: String) { defaults.set(owner, forKey: ownerKey(key)) }
+
+    func selectionChanged() {
+        preferences.record(preferences.settingsKey(user?.uid))
+        reminders.refresh()
+    }
+
+    func updateReminders(_ options: ReminderOptions) {
+        let previous = preferences.reminders
+        preferences.reminders = options
+        selectionChanged()
+        if options.enabled && options.shared && (!previous.enabled || !previous.shared) { refreshReceivedReminders() }
+        objectWillChange.send()
+    }
+
+    func updateRegions(_ values: Set<String>) {
+        preferences.store.setRegions(codes: values.sorted().joined(separator: ","))
+        selectionChanged()
+        navigation.settingsChanged()
+        objectWillChange.send()
+        let active = preferences.store.activeKey()
+        guard let roster = preferences.store.rosters().first(where: { $0.key == active }),
+              let owner = defaults.string(forKey: ownerKey(roster.key)) else { return }
+        preferences.record("roster." + roster.key)
+        outbox[roster.key] = RosterPublication(owner: owner, roster: roster, updatedAt: preferences.stamp("roster." + roster.key))
+        Task { await flush() }
+    }
+
+    func reviewEligible() -> Bool { preferences.reviewEligible() }
+    func reviewAnswered(accepted: Bool) { preferences.reviewAnswered(accepted) }
+
+    func refreshReceivedReminders() {
+        reminders.refresh()
+        receivedTask?.cancel()
+        guard !deletionPending, preferences.reminders.enabled, preferences.reminders.shared,
+              let (cloud, uid) = try? cloud() else { return }
+        receivedTask = Task {
+            do {
+                let values = try await cloud.received(uid)
+                guard !Task.isCancelled, user?.uid == uid else { return }
+                reminders.received(values, owner: uid)
+            } catch {
+                // Use the last successfully fetched rosters when the device is offline.
+            }
+        }
+    }
+
+    func acceptInvite(_ id: String) async throws {
+        guard accountOperation == nil, !deletionPending else { throw SharingError("An account operation is in progress.") }
+        sharingWrites += 1
+        defer { sharingWrites -= 1 }
+        let (cloud, uid) = try cloud()
+        try await cloud.accept(id, viewer: uid)
+        refreshReceivedReminders()
+    }
+
+    func removeAccess(_ row: ViewerAccess) async throws {
+        guard accountOperation == nil, !deletionPending else { throw SharingError("An account operation is in progress.") }
+        sharingWrites += 1
+        defer { sharingWrites -= 1 }
+        let (cloud, _) = try cloud()
+        try await cloud.remove(row)
+    }
+
+    func performAccountOperation(_ operation: String) async throws {
+        guard let account = user, accountOperation == nil else { throw SharingError("Sign in and try again.") }
+        if deletionPending && operation != "delete" {
+            throw SharingError("Account deletion was interrupted. Choose Delete account to finish.")
+        }
+        let uid = account.uid
+        accountOperation = operation
+        navigation.setAccountOperation(running: true)
+        defer {
+            accountOperation = nil
+            navigation.setAccountOperation(running: false)
+            navigation.settingsChanged()
+            refreshReceivedReminders()
+            if autoSyncRequested { requestAccountSync() }
+            if financeSyncRequested { requestFinanceSync() }
+        }
+        while autoSyncRunning || draining || financeSyncRunning || sharingWrites > 0 {
+            try await Task.sleep(nanoseconds: 40_000_000)
+        }
+        try checkSession(uid)
+        if operation == "delete" {
+            let credential = try await googleCredential()
+            _ = try await account.reauthenticate(with: credential)
+            try checkSession(uid)
+            defaults.set(true, forKey: "com.fifokit.deleting." + uid)
+            try await deleteCloudData(owner: uid)
+            try checkSession(uid)
+            try await account.delete()
+            receivedTask?.cancel()
+            outbox = outbox.filter { $0.value.owner != uid }
+            reminders.clear(owner: uid)
+            finance.eraseAccount(uid)
+            defaults.removeObject(forKey: "com.fifokit.deleting." + uid)
+            GIDSignIn.sharedInstance.signOut()
+            return
+        }
+        try await syncAccountProfile(account)
+        await flush()
+        try checkSession(uid)
+        if let failed = syncError { throw SharingError(failed) }
+        try await syncSettingsAndRosters(owner: uid, backup: operation == "backup")
+        if operation == "sync" {
+            try await finance.sync(owner: uid, db: Firestore.firestore())
+            financeSyncError = nil
+            navigation.financeChanged()
+        }
+        try checkSession(uid)
+        preferences.finished(operation, owner: uid)
+    }
+
     func flush() async {
-        guard !draining, let (cloud, owner) = try? self.cloud() else { return }
+        guard !draining, !deletionPending, accountOperation != "delete", let (cloud, owner) = try? self.cloud() else { return }
         draining = true
         defer {
             draining = false
@@ -190,7 +410,7 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
         }
         var failed = Set<String>()
         syncError = nil
-        while user?.uid == owner, let change = outbox.values.first(where: { $0.owner == owner && !failed.contains($0.key) }) {
+        while user?.uid == owner, !deletionPending, accountOperation != "delete", let change = outbox.values.first(where: { $0.owner == owner && !failed.contains($0.key) }) {
             do {
                 try await cloud.publish(change)
                 if outbox[change.key]?.revision == change.revision {

@@ -46,6 +46,10 @@ final class FinanceStore {
         defaults.set(true, forKey: migrationKey)
     }
 
+    func eraseAccount(_ uid: String) {
+        defaults.removeObject(forKey: "com.fifokit.finance.user.v2." + uid)
+    }
+
     func switchAccount(to next: String?) {
         guard next != owner else { return }
         owner = next

@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
@@ -21,12 +20,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import com.fifokit.shared.ui.FifokitPanel
-import com.fifokit.shared.ui.FifoOrange
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -89,7 +82,6 @@ internal fun IosAppShell(
     actions: IosRosterActions,
     month: String,
     holidayRegions: Set<HolidayRegion>,
-    onHolidayRegionsChanged: (Set<HolidayRegion>) -> Unit,
     isEditing: Boolean,
     onLeaveEditor: () -> Unit,
     onEditRoster: () -> Unit,
@@ -99,6 +91,7 @@ internal fun IosAppShell(
     var payPage by remember { mutableStateOf(IosPayPage.CALCULATOR) }
     var payMenu by remember { mutableStateOf(false) }
     var payVisit by remember { mutableStateOf(0) }
+    var settingsVisit by remember { mutableStateOf(0) }
     val finance = remember(actions, navigation) { IosFinanceStore(actions, navigation) }
     fun calendar() {
         navigation.closePage()
@@ -136,14 +129,32 @@ internal fun IosAppShell(
     }
     androidx.compose.runtime.LaunchedEffect(page) { if (page == "accept") { menu = false; payMenu = false } }
 
+    var showReview by remember { mutableStateOf(false) }
+    val viewingCalendar = tab == IosTab.CALENDAR && page == null && !isEditing && roster != null && !menu && !payMenu
+    androidx.compose.runtime.LaunchedEffect(viewingCalendar) {
+        showReview = viewingCalendar && actions.reviewEligible()
+    }
+    if (viewingCalendar && showReview) {
+        fun answer(accepted: Boolean) { showReview = false; actions.reviewAnswered(accepted) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { answer(false) },
+            title = { Text("Enjoying FIFOKIT?") },
+            text = { Text("If FIFOKIT is useful for your roster, would you like to review it on the App Store?") },
+            confirmButton = { TextButton(onClick = { answer(true) }) { Text("Review app") } },
+            dismissButton = { TextButton(onClick = { answer(false) }) { Text("Not now") } }
+        )
+    }
+
     Scaffold(
         bottomBar = {
             if ((roster != null || navigation.signedIn) && page != "accept") NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 for (item in IosTab.entries) {
                     NavigationBarItem(
+                        enabled = !navigation.accountBusy,
                         selected = when {
                             payMenu -> item == IosTab.TOOLS
                             menu || page in listOf("share", "received", "export") -> item == IosTab.ROSTER
+                            page == "settings" -> item == IosTab.SETTINGS
                             isEditing -> item == IosTab.EDIT
                             else -> tab == item
                         },
@@ -151,6 +162,7 @@ internal fun IosAppShell(
                             when (item) {
                                 IosTab.ROSTER -> { payMenu = false; menu = true }
                                 IosTab.TOOLS -> { menu = false; payMenu = true }
+                                IosTab.SETTINGS -> { calendar(); settingsVisit++; navigation.page = "settings" }
                                 IosTab.EDIT -> {
                                     navigation.closePage()
                                     tab = IosTab.CALENDAR
@@ -177,7 +189,7 @@ internal fun IosAppShell(
         }
     ) { padding ->
         if (page != null) {
-            key(page, navigation.inviteId, transfer?.key) {
+            key(page, navigation.inviteId, if (page == "settings") settingsVisit else transfer?.key) {
                 UIKitViewController(
                     factory = { actions.screen(page, transfer, month, navigation.inviteId) },
                     modifier = Modifier.fillMaxSize().padding(padding)
@@ -213,44 +225,7 @@ internal fun IosAppShell(
                     }
                 }
             }
-            IosTab.SETTINGS -> {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(padding)
-                        .verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text("Settings", style = MaterialTheme.typography.headlineMedium)
-                    if (roster != null) FifokitPanel {
-                        Text("Active roster", style = MaterialTheme.typography.titleMedium)
-                        Text(roster.name, color = FifoOrange)
-                        Text("Start date: " + roster.startDate.toIsoString())
-                        Text("Pattern: " + roster.schedule.label)
-                    }
-                    OutlinedButton(onClick = { navigation.page = "account" }) { Text("Account") }
-                    Text("Public holidays", style = MaterialTheme.typography.titleMedium)
-                    Text("Show public holidays for:")
-                    for (row in HolidayRegion.entries.chunked(4)) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            for (region in row) {
-                                val selected = region in holidayRegions
-                                val toggle = {
-                                    onHolidayRegionsChanged(if (selected) holidayRegions - region else holidayRegions + region)
-                                }
-                                val buttonModifier = Modifier.weight(1f)
-                                if (selected) {
-                                    Button(onClick = toggle, modifier = buttonModifier,
-                                        contentPadding = PaddingValues(4.dp)) { Text(region.name) }
-                                } else {
-                                    OutlinedButton(onClick = toggle, modifier = buttonModifier,
-                                        contentPadding = PaddingValues(4.dp)) { Text(region.name) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            IosTab.SETTINGS -> Unit
         }
     }
 }

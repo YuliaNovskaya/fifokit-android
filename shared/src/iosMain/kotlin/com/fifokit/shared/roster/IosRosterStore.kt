@@ -81,6 +81,17 @@ internal class IosRosterStore(private val preferences: NSUserDefaults) {
         }
     }
 
+    fun install(data: IosRosterData) {
+        val start = RosterStartDate.parseIso(data.start) ?: return
+        val pattern = RosterPattern.entries.find { it.name == data.pattern } ?: return
+        val schedule = RosterSchedule.decode(pattern, data.sequence) ?: return
+        val previous = active()?.id
+        val id = ids().find { sharingKey(it) == data.key }
+        val saved = save(IosRosterSnapshot(id, data.name, start, schedule))
+        preferences.setObject(data.key, forKey = prefix(requireNotNull(saved.id)) + "sharingKey")
+        previous?.let(::activate)
+    }
+
     fun activate(id: Int) = preferences.setObject(id.toString(), forKey = activeKey)
 
     fun save(draft: IosRosterSnapshot): IosRosterSnapshot {
@@ -109,5 +120,28 @@ internal class IosRosterStore(private val preferences: NSUserDefaults) {
         val next = remaining.firstOrNull()
         if (next == null) preferences.removeObjectForKey(activeKey) else activate(next)
         return next?.let(::load)
+    }
+}
+
+/** Settings and cloud imports use the same storage and stable IDs as the calendar. */
+class IosSettingsStore {
+    private val store = IosRosterStore(NSUserDefaults.standardUserDefaults).apply {
+        val formatter = platform.Foundation.NSDateFormatter().apply { dateFormat = "yyyy-MM-dd" }
+        RosterStartDate.parseIso(formatter.stringFromDate(platform.Foundation.NSDate()))?.let(::migrate)
+    }
+    fun rosters(): List<IosRosterData> = store.all().map {
+        it.transfer(store.sharingKey(requireNotNull(it.id)), store.regions())
+    }
+    fun activeKey(): String = store.active()?.id?.let(store::sharingKey).orEmpty()
+    fun regions(): String = store.regions().joinToString(",") { it.name }
+    fun setRegions(codes: String) = store.setRegions(HolidayRegion.entries.filter { it.name in codes.split(',') }.toSet())
+    private fun id(key: String): Int? = store.all().mapNotNull { it.id }.find { store.sharingKey(it) == key }
+    fun activate(key: String) { id(key)?.let(store::activate) }
+    fun install(roster: IosRosterData) = store.install(roster)
+    fun remove(key: String) {
+        val target = id(key) ?: return
+        val previous = store.active()?.id
+        store.delete(target)
+        if (previous != null && previous != target) store.activate(previous)
     }
 }

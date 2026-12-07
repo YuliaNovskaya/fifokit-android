@@ -22,14 +22,14 @@ struct RosterPublication: Codable, Equatable {
     let revision: String
     let timestamp: Int64
 
-    init(owner: String, roster: IosRosterData) {
+    init(owner: String, roster: IosRosterData, updatedAt: Int64? = nil) {
         self.owner = owner
         key = roster.key
         fields = ["name": roster.name, "start": roster.start, "pattern": roster.pattern,
                   "sequence": roster.sequence, "states": roster.states]
         removed = false
         revision = UUID().uuidString
-        timestamp = Int64(Date().timeIntervalSince1970 * 1000)
+        timestamp = updatedAt ?? Int64(Date().timeIntervalSince1970 * 1000)
     }
 
     init(deleting key: String, owner: String) {
@@ -105,9 +105,11 @@ struct SharingCloud {
                 let previous = try transaction.getDocument(ref)
                 let existing = previous.data() ?? [:]
                 // A delayed retry must not resurrect a deleted roster or replace a newer edit.
-                if !change.removed && (existing["isDeleted"] as? Bool == true
+                if !change.removed && ((existing["isDeleted"] as? Bool ?? existing["deleted"] as? Bool ?? false)
                     || (existing["updatedAt"] as? NSNumber)?.int64Value ?? 0 > change.timestamp) { return true }
                 var fields = payload
+                if existing["shutdownsJson"] != nil { fields.removeValue(forKey: "shutdownsJson") }
+                if change.removed { fields["isActive"] = false }
                 if !previous.exists {
                     fields["createdAt"] = change.timestamp
                     fields["isActive"] = !change.removed

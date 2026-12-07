@@ -4,6 +4,10 @@
 <dict>
     <key>CFBundleURLTypes</key>
     <array><dict><key>CFBundleURLSchemes</key><array><string>$(FIFOKIT_GOOGLE_URL_SCHEME)</string></array></dict></array>
+    <key>BGTaskSchedulerPermittedIdentifiers</key>
+    <array><string>com.fifokit.iosApp.roster-reminders</string></array>
+    <key>UIBackgroundModes</key>
+    <array><string>fetch</string></array>
     <key>FIFOKITProProductIDs</key>
     <array/>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

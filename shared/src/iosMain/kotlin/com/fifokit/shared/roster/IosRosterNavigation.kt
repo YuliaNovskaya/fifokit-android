@@ -6,6 +6,10 @@ import androidx.compose.runtime.setValue
 import platform.UIKit.UIViewController
 
 class IosRosterNavigation {
+    internal var settingsRevision by mutableStateOf(0)
+    internal var accountBusy by mutableStateOf(false)
+    fun settingsChanged() { settingsRevision++ }
+    fun setAccountOperation(running: Boolean) { accountBusy = running }
     internal var financeRevision by mutableStateOf(0)
     internal var financeSession by mutableStateOf("")
     internal var pro by mutableStateOf(false)
@@ -28,6 +32,9 @@ interface IosRosterActions {
     fun readFinance(kind: String): String
     fun writeFinance(kind: String, json: String)
     fun screen(page: String, roster: IosRosterData?, month: String, invite: String): UIViewController
+    fun selectionChanged()
+    fun reviewEligible(): Boolean
+    fun reviewAnswered(accepted: Boolean)
     fun rosterSaved(roster: IosRosterData)
     fun rosterDeleted(key: String)
 }
