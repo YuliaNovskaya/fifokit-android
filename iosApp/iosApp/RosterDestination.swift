@@ -10,18 +10,24 @@ struct RosterDestination: View {
     let month: String
     let invite: String
     var body: some View {
-        NavigationStack {
-            Group {
-                if page == "export", let own { RosterExportView(roster: own, month: month, services: services) }
-                else if page == "account" { RosterAccount(services: services).navigationTitle("Account") }
-                else if page == "share", let own { ShareRosterView(services: services, roster: own) }
-                else if page == "received" { ReceivedRostersView(services: services, own: own) }
-                else if page == "accept" { AcceptRosterView(services: services, invite: invite) }
+        if page == "financePro" {
+            RosterProView(services: services,
+                          detail: "Save and edit additional financial goals with FIFOKIT Pro.",
+                          onClose: { services.navigation.closePage() })
+        } else {
+            NavigationStack {
+                Group {
+                    if page == "export", let own { RosterExportView(roster: own, month: month, services: services) }
+                    else if page == "account" { RosterAccount(services: services).navigationTitle("Account") }
+                    else if page == "share", let own { ShareRosterView(services: services, roster: own) }
+                    else if page == "received" { ReceivedRostersView(services: services, own: own) }
+                    else if page == "accept" { AcceptRosterView(services: services, invite: invite) }
+                }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Back") { services.navigation.closePage() } } }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Back") { services.navigation.closePage() } } }
+            .id(services.user?.uid ?? "signed-out")
         }
-        .id(services.user?.uid ?? "signed-out")
     }
 }
 
@@ -46,6 +52,10 @@ private struct RosterAccount: View {
                 }.buttonStyle(.borderedProminent).disabled(busy)
             }
             if let problem { Text(problem).foregroundStyle(.red) }
+            if services.user != nil, let issue = services.financeSyncError {
+                Text(issue).foregroundStyle(.red)
+                Button("Retry finance sync") { services.requestFinanceSync() }
+            }
             if let issue = services.syncError {
                 Text(issue).foregroundStyle(.red)
                 Button("Retry roster sync") { Task { await services.flush() } }
@@ -203,14 +213,17 @@ private struct ReceivedRostersView: View {
 
 struct RosterProView: View {
     @ObservedObject var services: RosterServices
+    var detail = "Share with up to 5 people and export 3-month, 6-month and annual PDFs."
+    var onClose: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var products: [Product] = []
     @State private var issue: String?
     @State private var busy = false
+    private func close() { if let onClose { onClose() } else { dismiss() } }
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Share with up to 5 people and export 3-month, 6-month and annual PDFs.")
+                Text(detail)
                 ForEach(products, id: \.id) { product in
                     Button(product.displayName + " · " + product.displayPrice) {
                         busy = true
@@ -220,7 +233,7 @@ struct RosterProView: View {
                                 switch try await product.purchase() {
                                 case .success(.verified(let transaction)):
                                     await services.refreshPro(); await transaction.finish()
-                                    if services.isPro { dismiss() }
+                                    if services.isPro { close() }
                                 case .success(.unverified(_, _)): issue = "The purchase could not be verified."
                                 case .pending: issue = "Purchase is pending approval."
                                 case .userCancelled: break
@@ -234,13 +247,13 @@ struct RosterProView: View {
                     Task {
                         do {
                             try await AppStore.sync(); await services.refreshPro()
-                            if services.isPro { dismiss() } else { issue = "No active FIFOKIT Pro subscription was found." }
+                            if services.isPro { close() } else { issue = "No active FIFOKIT Pro subscription was found." }
                         } catch { issue = error.localizedDescription }
                     }
                 }
                 if let issue { Text(issue) }
             }.padding().navigationTitle("FIFOKIT Pro")
-                .toolbar { Button("Close") { dismiss() } }
+                .toolbar { Button("Close") { close() } }
         }.task {
             do {
                 products = try await Product.products(for: services.productIDs).sorted { $0.price < $1.price }

@@ -40,7 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.fifokit.shared.finance.IosPayCalculatorScreen
-import com.fifokit.shared.finance.IosAnnualEarningsScreen
+import com.fifokit.shared.finance.IosFinanceStore
+import com.fifokit.shared.finance.toRosterDate
+import com.fifokit.shared.finance.today
 import com.fifokit.shared.finance.IosFinancialGoalScreen
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.TextButton
@@ -72,13 +74,12 @@ private val editIcon = ImageVector.Builder(
     }
 }.build()
 
-private enum class IosToolsPage { MENU, PAY, ANNUAL, GOAL }
+private enum class IosPayPage { CALCULATOR, GOALS }
 
 private enum class IosTab(val label: String) {
     EDIT("Edit"), ROSTER("Roster"), CALENDAR("Calendar"), TOOLS("Pay"), SETTINGS("More")
 }
 
-/** iOS navigation shell. Individual Android tools will be migrated in later batches. */
 @Composable
 internal fun IosAppShell(
     roster: IosRosterSnapshot?,
@@ -90,14 +91,39 @@ internal fun IosAppShell(
     onHolidayRegionsChanged: (Set<HolidayRegion>) -> Unit,
     isEditing: Boolean,
     onLeaveEditor: () -> Unit,
-    currentYear: Int,
     onEditRoster: () -> Unit,
     rosterContent: @Composable () -> Unit
 ) {
     var tab by remember { mutableStateOf(IosTab.CALENDAR) }
-    var toolsPage by remember { mutableStateOf(IosToolsPage.MENU) }
+    var payPage by remember { mutableStateOf(IosPayPage.CALCULATOR) }
+    var payMenu by remember { mutableStateOf(false) }
+    var payVisit by remember { mutableStateOf(0) }
+    val finance = remember(actions, navigation) { IosFinanceStore(actions, navigation) }
+    fun calendar() {
+        navigation.closePage()
+        onLeaveEditor()
+        tab = IosTab.CALENDAR
+    }
     var menu by remember { mutableStateOf(false) }
     val page = navigation.page
+    if (payMenu && page != "accept") {
+        PayMenu(onClose = { payMenu = false }) { destination ->
+            payMenu = false
+            navigation.closePage()
+            onLeaveEditor()
+            payPage = destination
+            payVisit++
+            tab = IosTab.TOOLS
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(navigation.payLinkPending) {
+        if (navigation.payLinkPending) {
+            navigation.consumePayLink()
+            calendar()
+            menu = false
+            payMenu = true
+        }
+    }
     if (menu && page != "accept") {
         RosterMenu(hasRoster = roster != null, onClose = { menu = false }) { action ->
             menu = false
@@ -107,19 +133,23 @@ internal fun IosAppShell(
             else navigation.page = action
         }
     }
-    androidx.compose.runtime.LaunchedEffect(page) { if (page == "accept") menu = false }
+    androidx.compose.runtime.LaunchedEffect(page) { if (page == "accept") { menu = false; payMenu = false } }
 
     Scaffold(
         bottomBar = {
             if ((roster != null || navigation.signedIn) && page != "accept") NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 for (item in IosTab.entries) {
                     NavigationBarItem(
-                        selected = when { menu || page in listOf("share", "received", "export") -> item == IosTab.ROSTER
+                        selected = when {
+                            payMenu -> item == IosTab.TOOLS
+                            menu || page in listOf("share", "received", "export") -> item == IosTab.ROSTER
                             isEditing -> item == IosTab.EDIT
-                            else -> tab == item },
+                            else -> tab == item
+                        },
                         onClick = {
                             when (item) {
-                                IosTab.ROSTER -> menu = true
+                                IosTab.ROSTER -> { payMenu = false; menu = true }
+                                IosTab.TOOLS -> { menu = false; payMenu = true }
                                 IosTab.EDIT -> {
                                     navigation.closePage()
                                     tab = IosTab.CALENDAR
@@ -131,7 +161,7 @@ internal fun IosAppShell(
                                     tab = item
                                 }
                             }
-                            if (item != IosTab.TOOLS) toolsPage = IosToolsPage.MENU
+
                         },
                         icon = {
                             if (item == IosTab.EDIT) Icon(editIcon, contentDescription = null)
@@ -156,45 +186,21 @@ internal fun IosAppShell(
             IosTab.EDIT, IosTab.ROSTER, IosTab.CALENDAR -> {
                 Box(modifier = Modifier.fillMaxSize().padding(padding)) { rosterContent() }
             }
-            IosTab.TOOLS -> {
-                Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    val schedule = roster?.schedule ?: RosterSchedule()
-                    val rosterStart = roster?.startDate ?: RosterStartDate(currentYear, 1, 1)
-                    when (toolsPage) {
-                        IosToolsPage.PAY -> IosPayCalculatorScreen(
-                            schedule = schedule,
-                            rosterStart = rosterStart,
-                            year = currentYear,
-                            onBack = { toolsPage = IosToolsPage.MENU }
+            IosTab.TOOLS -> Box(Modifier.fillMaxSize().padding(padding)) {
+                val schedule = roster?.schedule ?: RosterSchedule()
+                val start = roster?.startDate ?: today().toRosterDate()
+                key(payVisit, navigation.financeSession) {
+                    when (payPage) {
+                        IosPayPage.CALCULATOR -> IosPayCalculatorScreen(
+                            schedule, start, holidayRegions, finance, onBack = ::calendar
                         )
-                        IosToolsPage.ANNUAL -> IosAnnualEarningsScreen(
-                            schedule = schedule,
-                            rosterStart = rosterStart,
-                            initialYear = currentYear,
-                            onBack = { toolsPage = IosToolsPage.MENU }
+                        IosPayPage.GOALS -> IosFinancialGoalScreen(
+                            finance, navigation.pro, onBack = ::calendar,
+                            onProRequested = { calendar(); navigation.page = "financePro" },
+                            rosterName = roster?.name,
+                            isRosterWorkDay = if (roster == null) null else
+                                { date -> schedule.workOn(date.toRosterDate(), start) == true }
                         )
-                        IosToolsPage.GOAL -> IosFinancialGoalScreen(
-                            onBack = { toolsPage = IosToolsPage.MENU }
-                        )
-                        IosToolsPage.MENU -> Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Text("Financial Tools", style = MaterialTheme.typography.headlineMedium)
-                            Text("Pay estimates and financial goals", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            OutlinedButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = { toolsPage = IosToolsPage.PAY }
-                            ) { Text("Pay calculator") }
-                            OutlinedButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = { toolsPage = IosToolsPage.ANNUAL }
-                            ) { Text("Annual earnings") }
-                            OutlinedButton(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = { toolsPage = IosToolsPage.GOAL }
-                            ) { Text("Financial goals") }
-                        }
                     }
                 }
             }
@@ -241,6 +247,25 @@ internal fun IosAppShell(
 }
 
 @Composable
+private fun PayMenu(onClose: () -> Unit, onSelect: (IosPayPage) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Pay", style = MaterialTheme.typography.headlineSmall)
+            TextButton(onClick = onClose) { Text("Close") }
+        }
+        ActionMenuRow("FIFO Pay Calculator", "Calculate pay using your hourly, daily or salary rate.") {
+            onSelect(IosPayPage.CALCULATOR)
+        }
+        HorizontalDivider()
+        ActionMenuRow("Financial Goal", "Estimate how long it will take to reach a savings target.") {
+            onSelect(IosPayPage.GOALS)
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
 private fun RosterMenu(hasRoster: Boolean, onClose: () -> Unit, onAction: (String) -> Unit) {
     ModalBottomSheet(onDismissRequest = onClose) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp),
@@ -248,22 +273,24 @@ private fun RosterMenu(hasRoster: Boolean, onClose: () -> Unit, onAction: (Strin
             Text("Roster", style = MaterialTheme.typography.headlineSmall)
             TextButton(onClick = onClose) { Text("Close") }
         }
-        if (hasRoster) RosterMenuRow("Share roster", "Invite a partner or family member to view the selected roster.") { onAction("share") }
-        else RosterMenuRow("Create roster", "Create your own FIFO or shutdown roster.") { onAction("create") }
+        if (hasRoster) ActionMenuRow("Share roster", "Invite a partner or family member to view the selected roster.") { onAction("share") }
+        else ActionMenuRow("Create roster", "Create your own FIFO or shutdown roster.") { onAction("create") }
         HorizontalDivider()
-        RosterMenuRow("Shared rosters", "View rosters other people have shared with you.") { onAction("received") }
+        ActionMenuRow("Shared rosters", "View rosters other people have shared with you.") { onAction("received") }
         if (hasRoster) {
             HorizontalDivider()
-            RosterMenuRow("Export roster", "Save or share the selected roster as an image or PDF.") { onAction("export") }
+            ActionMenuRow("Export roster", "Save or share the selected roster as an image or PDF.") { onAction("export") }
         }
         Spacer(Modifier.height(24.dp))
     }
 }
 
 @Composable
-private fun RosterMenuRow(title: String, description: String, onClick: () -> Unit) {
+private fun ActionMenuRow(title: String, description: String, onClick: () -> Unit) {
     val icon = remember(title) {
         val data = when (title) {
+            "Financial Goal" -> "M14.4,6l-0.4,-2H5v17h2v-7h5.6l0.4,2h7V6z"
+            "FIFO Pay Calculator" -> "M19,3H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2z M6,6h12v3H6z M6,11h3v3H6z M11,11h3v3h-3z M16,11h2v7h-2z M6,16h3v2H6z M11,16h3v2h-3z"
             "Share roster" -> "M18,16c-0.79,0 -1.5,0.31 -2.04,0.81L8.91,12.7a3.2,3.2 0,0 0,0 -1.4l7.05,-4.11A3,3 0,1 0,15 5c0,0.24 0.03,0.47 0.09,0.7L8.04,9.81a3,3 0,1 0,0 4.38l7.05,4.11A3,3 0,1 0,18 16z"
             "Shared rosters" -> "M16,11c1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3 1.34,3 3,3z M8,11c1.66,0 3,-1.34 3,-3S9.66,5 8,5 5,6.34 5,8s1.34,3 3,3z M8,13c-2.33,0 -7,1.17 -7,3.5V19h14v-2.5C15,14.17 10.33,13 8,13z M16,13c-0.29,0 -0.62,0.02 -0.97,0.05C16.2,13.9 17,15.04 17,16.5V19h6v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5z"
             "Export roster" -> "M5,20h14v-2H5v2z M19,9h-4V3H9v6H5l7,7 7,-7z"

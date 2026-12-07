@@ -66,7 +66,7 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
                             regions = selection
                             roster?.id?.let { actions.rosterSaved(roster.transfer(store.sharingKey(it), selection)) }
                         },
-                        currentYear = today.year, isEditing = draft != null,
+                        isEditing = draft != null,
                         onLeaveEditor = { if (draft != null) closeEditor() },
                         onEditRoster = { draft = roster ?: IosRosterSnapshot(startDate = today) }
                     ) {

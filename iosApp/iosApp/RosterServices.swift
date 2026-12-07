@@ -16,6 +16,10 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     @Published private(set) var syncError: String?
     private var listener: AuthStateDidChangeListenerHandle?
     private var updates: Task<Void, Never>?
+    private let finance = FinanceStore()
+    @Published private(set) var financeSyncError: String?
+    private var financeSyncRunning = false
+    private var financeSyncRequested = false
     private var draining = false
     private let defaults = UserDefaults.standard
     private let queueKey = "com.fifokit.sharing.outbox.v1"
@@ -33,8 +37,11 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
             listener = Auth.auth().addStateDidChangeListener { [weak self] _, user in
                 Task { @MainActor in
                     guard let self else { return }
+                    self.finance.switchAccount(to: user?.uid)
+                    self.navigation.changeFinanceSession(identifier: user?.uid ?? "")
                     self.user = user
                     self.navigation.updateSession(authenticated: user != nil)
+                    self.requestFinanceSync()
                     await self.flush()
                 }
             }
@@ -58,6 +65,7 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
                receipt.revocationDate == nil, !receipt.isUpgraded { found = true }
         }
         isPro = found
+        navigation.updatePro(active: found)
     }
 
     func signIn() async throws {
@@ -94,14 +102,42 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
             return
         }
         let parts = url.path.split(separator: "/")
-        guard url.scheme?.lowercased() == "https", url.host?.lowercased() == "fifokit.com",
-              parts.count == 2, parts[0] == "invite", UUID(uuidString: String(parts[1])) != nil else { return }
+        guard url.host?.lowercased() == "fifokit.com" else { return }
+        if parts == ["app", "finance"] { navigation.openPay(); return }
+        guard parts.count == 2, parts[0] == "invite", UUID(uuidString: String(parts[1])) != nil else { return }
         navigation.openInvite(identifier: String(parts[1]))
     }
 
     func screen(page: String, roster: IosRosterData?, month: String, invite: String) -> UIViewController {
         UIHostingController(rootView: RosterDestination(services: self, page: page, own: roster, month: month, invite: invite)
             .tint(.orange).preferredColorScheme(.dark))
+    }
+
+    func readFinance(kind: String) -> String { finance.read(kind) }
+
+    func writeFinance(kind: String, json: String) {
+        finance.write(kind, json: json)
+        navigation.financeChanged()
+        requestFinanceSync()
+    }
+
+    func requestFinanceSync() {
+        financeSyncRequested = true
+        guard !financeSyncRunning, user != nil else { return }
+        financeSyncRunning = true
+        Task {
+            defer { financeSyncRunning = false }
+            while financeSyncRequested, let owner = user?.uid {
+                financeSyncRequested = false
+                do {
+                    try await finance.sync(owner: owner, db: Firestore.firestore())
+                    if user?.uid == owner { financeSyncError = nil }
+                } catch {
+                    if user?.uid == owner { financeSyncError = error.localizedDescription }
+                }
+                navigation.financeChanged()
+            }
+        }
     }
 
     func cloud() throws -> (SharingCloud, String) {

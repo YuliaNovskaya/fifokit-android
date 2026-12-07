@@ -6,16 +6,27 @@ import androidx.compose.runtime.setValue
 import platform.UIKit.UIViewController
 
 class IosRosterNavigation {
+    internal var financeRevision by mutableStateOf(0)
+    internal var financeSession by mutableStateOf("")
+    internal var pro by mutableStateOf(false)
+    internal var payLinkPending by mutableStateOf(false)
+    fun financeChanged() { financeRevision++ }
+    fun changeFinanceSession(identifier: String) { financeSession = identifier; financeChanged() }
+    fun updatePro(active: Boolean) { pro = active }
+    fun openPay() { payLinkPending = true }
+    internal fun consumePayLink() { payLinkPending = false }
     internal var signedIn by mutableStateOf(false)
     internal var page by mutableStateOf<String?>(null)
     internal var inviteId by mutableStateOf("")
     fun updateSession(authenticated: Boolean) { signedIn = authenticated }
     fun closePage() { page = null; inviteId = "" }
     fun showReceived() { inviteId = ""; page = "received" }
-    fun openInvite(identifier: String) { inviteId = identifier; page = "accept" }
+    fun openInvite(identifier: String) { payLinkPending = false; inviteId = identifier; page = "accept" }
 }
 
 interface IosRosterActions {
+    fun readFinance(kind: String): String
+    fun writeFinance(kind: String, json: String)
     fun screen(page: String, roster: IosRosterData?, month: String, invite: String): UIViewController
     fun rosterSaved(roster: IosRosterData)
     fun rosterDeleted(key: String)

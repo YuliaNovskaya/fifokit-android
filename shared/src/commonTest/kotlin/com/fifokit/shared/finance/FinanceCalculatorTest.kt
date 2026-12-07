@@ -49,4 +49,28 @@ class FinanceCalculatorTest {
             )
         }
     }
+
+    @Test
+    fun standardRosterSkipsDatesBeforeStartAndIncludesPip() {
+        val result = FinanceCalculator.calculateAnnualEarnings(
+            PayInput(rate = 50.0, pipType = PipType.PER_DAY, pipValue = 10.0),
+            RosterPattern.SEVEN_SEVEN, RosterStartDate(2026, 12, 31), 2026
+        )
+        assertEquals(1, result.workDaysPerYear)
+        assertEquals(610.0, result.totalGrossEarnings)
+    }
+
+    @Test
+    fun localRatesIncludeBothWeekendBands() {
+        val result = FinanceCalculator.calculateLocalPay(
+            weekdayHourlyRate = 40.0, weekdayBaseHours = 8.0,
+            weekdayOvertimeHourlyRate = 60.0, weekdayOvertimeHours = 2.0,
+            saturdayHourlyRate = 60.0, saturdayHours = 2.0,
+            sundayHourlyRate = 80.0, sundayHours = 1.0,
+            saturdayExtraRate = 80.0, saturdayExtraHours = 3.0,
+            sundayExtraRate = 100.0, sundayExtraHours = 2.0
+        )
+        assertEquals(2840.0, result.weeklyGross)
+        assertEquals(147680.0, result.annualisedGross)
+    }
 }

@@ -1,125 +1,1341 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+
 package com.fifokit.shared.finance
+
+import kotlinx.datetime.*
+import platform.Foundation.NSUUID
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import com.fifokit.shared.ui.FifoOrange
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.fifokit.shared.roster.RosterStartDate
-import platform.Foundation.NSDate
-import platform.Foundation.NSDateFormatter
-import platform.Foundation.NSUserDefaults
-import kotlin.math.roundToLong
 
-private const val GOAL_TARGET = "com.fifokit.finance.goal.target"
-private const val GOAL_CURRENT = "com.fifokit.finance.goal.current"
-private const val GOAL_CONTRIBUTION = "com.fifokit.finance.goal.contribution"
-private const val GOAL_FREQUENCY = "com.fifokit.finance.goal.frequency"
+private enum class FinancialGoalMode {
+    LIST,
+    EDIT
+}
 
-private fun goalMoney(value: Double): String {
-    val cents = (value * 100.0).roundToLong()
-    return "\$${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun IosFinancialGoalScreen(
+    financePreferences: IosFinanceStore,
+    isPro: Boolean,
+    onBack: () -> Unit,
+    onProRequested: () -> Unit,
+    rosterName: String?,
+    isRosterWorkDay: ((LocalDate) -> Boolean)?
+) {
+    val keyboardController =
+        LocalSoftwareKeyboardController.current
+    val focusManager =
+        LocalFocusManager.current
+
+    val goals = financePreferences.goals()
+
+    var mode by remember {
+        mutableStateOf(
+            FinancialGoalMode.LIST
+        )
+    }
+
+    var editingGoalId by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var draftGoal by remember {
+        mutableStateOf<FinancialGoal?>(null)
+    }
+
+    var showCreateDialog by remember {
+        mutableStateOf(false)
+    }
+
+    var pendingDeleteGoal by remember {
+        mutableStateOf<FinancialGoal?>(null)
+    }
+
+    var newGoalName by remember {
+        mutableStateOf("")
+    }
+
+    var goalName by remember {
+        mutableStateOf("")
+    }
+
+    var targetAmount by remember {
+        mutableStateOf("")
+    }
+
+    var currentAmount by remember {
+        mutableStateOf("")
+    }
+
+    var contributionPerPay by remember {
+        mutableStateOf("")
+    }
+
+    var payFrequencyDays by remember {
+        mutableStateOf("14")
+    }
+
+    var contributionTiming by remember {
+        mutableStateOf(
+            GoalContributionTiming.FIXED_DAYS
+        )
+    }
+
+    var validationError by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    val storedEditingGoal =
+        editingGoalId?.let { id ->
+            goals.firstOrNull {
+                it.id == id
+            }
+        }
+
+    val editingGoal =
+        draftGoal ?: storedEditingGoal
+
+    val hasFreeGoal =
+        goals.any {
+            it.id == "primary"
+        }
+
+    fun calculationFor(
+        goal: FinancialGoal
+    ): FinancialGoalResult? {
+        val validAmounts =
+            goal.targetAmount > 0.0 &&
+                    goal.currentAmount >= 0.0 &&
+                    goal.contributionPerPay >= 0.0 &&
+                    (
+                        goal.currentAmount >=
+                            goal.targetAmount ||
+                        goal.contributionPerPay > 0.0
+                    )
+
+        if (!validAmounts) {
+            return null
+        }
+
+        return when (
+            goal.contributionTiming
+        ) {
+            GoalContributionTiming.FIXED_DAYS ->
+                if (goal.payFrequencyDays > 0) {
+                    runCatching { FinancialGoalCalculator.calculate(goal) }.getOrNull()
+                } else {
+                    null
+                }
+
+            GoalContributionTiming.COMPLETED_SWING,
+            GoalContributionTiming.WORKING_WEEK ->
+                isRosterWorkDay?.let {
+                        workDayCalculator ->
+                    FinancialGoalCalculator.calculate(
+                            goal = goal,
+                            fromDate =
+                                today(),
+                            isWorkDay =
+                                workDayCalculator
+                        )
+                }
+        }
+    }
+
+    fun loadEditFields(
+        goal: FinancialGoal
+    ) {
+        goalName =
+            goal.name
+
+        targetAmount =
+            if (
+                goal.targetAmount ==
+                0.0
+            ) {
+                ""
+            } else {
+                goal.targetAmount
+                    .toString()
+            }
+
+        currentAmount =
+            if (
+                goal.currentAmount ==
+                0.0
+            ) {
+                ""
+            } else {
+                goal.currentAmount
+                    .toString()
+            }
+
+        contributionPerPay =
+            if (
+                goal.contributionPerPay ==
+                0.0
+            ) {
+                ""
+            } else {
+                goal.contributionPerPay
+                    .toString()
+            }
+
+        payFrequencyDays =
+            goal.payFrequencyDays
+                .toString()
+
+        contributionTiming =
+            goal.contributionTiming
+
+        validationError =
+            null
+    }
+
+    fun returnToList() {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+
+        mode =
+            FinancialGoalMode.LIST
+
+        editingGoalId =
+            null
+
+        draftGoal =
+            null
+
+        validationError =
+            null
+    }
+
+    LaunchedEffect(
+        goals,
+        draftGoal?.id
+    ) {
+        val draft =
+            draftGoal
+
+        if (
+            draft != null &&
+            goals.any {
+                it.id == draft.id
+            }
+        ) {
+            draftGoal = null
+            editingGoalId = null
+            mode =
+                FinancialGoalMode.LIST
+        }
+    }
+
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showCreateDialog =
+                    false
+
+                newGoalName = ""
+            },
+            title = {
+                Text(
+                    "New financial goal"
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = newGoalName,
+                    onValueChange = {
+                        newGoalName = it
+                    },
+                    label = {
+                        Text(
+                            "Goal name"
+                        )
+                    },
+                    singleLine = true,
+                    modifier =
+                        Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled =
+                        newGoalName
+                            .trim()
+                            .isNotEmpty(),
+                    onClick = {
+                        val draft =
+                            FinancialGoal(
+                                id =
+                                    if (hasFreeGoal) {
+                                        NSUUID().UUIDString
+                                    } else {
+                                        "primary"
+                                    },
+                                name =
+                                    newGoalName
+                                        .trim()
+                            )
+
+                        showCreateDialog =
+                            false
+
+                        newGoalName = ""
+
+                        draftGoal =
+                            draft
+
+                        editingGoalId =
+                            draft.id
+
+                        loadEditFields(
+                            draft
+                        )
+
+                        mode =
+                            FinancialGoalMode.EDIT
+                    }
+                ) {
+                    Text("Continue")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showCreateDialog =
+                            false
+
+                        newGoalName = ""
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    pendingDeleteGoal?.let { deleteGoal ->
+        AlertDialog(
+            onDismissRequest = {
+                pendingDeleteGoal =
+                    null
+            },
+            title = {
+                Text(
+                    "Delete financial goal?"
+                )
+            },
+            text = {
+                Text(
+                    if (
+                        deleteGoal.id ==
+                        "primary"
+                    ) {
+                        "Delete \"" +
+                                deleteGoal.name +
+                                "\"? This cannot be undone."
+                    } else {
+                        "Delete \"" +
+                                deleteGoal.name +
+                                "\"? This cannot be undone."
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val id =
+                            deleteGoal.id
+
+                        val isStored =
+                            goals.any {
+                                it.id == id
+                            }
+
+                        pendingDeleteGoal =
+                            null
+
+                        if (isStored) {
+                            financePreferences.deleteFinancialGoal(id)
+                        }
+
+                        if (
+                            editingGoalId ==
+                            id
+                        ) {
+                            returnToList()
+                        }
+                    }
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        pendingDeleteGoal =
+                            null
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            FifokitTopBar(
+                title =
+                    if (
+                        mode ==
+                        FinancialGoalMode.LIST
+                    ) {
+                        "Financial Goals"
+                    } else if (
+                        draftGoal != null
+                    ) {
+                        "New Financial Goal"
+                    } else {
+                        "Edit Financial Goal"
+                    },
+                onBack = {
+                    if (
+                        mode ==
+                        FinancialGoalMode.EDIT
+                    ) {
+                        returnToList()
+                    } else {
+                        onBack()
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(
+                    rememberScrollState()
+                )
+                .padding(16.dp)
+        ) {
+            if (
+                mode ==
+                FinancialGoalMode.LIST
+            ) {
+                Text(
+                    text =
+                        "Financial Goals",
+                    style =
+                        MaterialTheme
+                            .typography
+                            .titleLarge,
+                    fontWeight =
+                        FontWeight.Bold
+                )
+
+                Spacer(
+                    modifier =
+                        Modifier.height(8.dp)
+                )
+
+                Text(
+                    text =
+                        "Your first goal is free. Additional saved goals require FIFOKIT Pro.",
+                    style =
+                        MaterialTheme
+                            .typography
+                            .bodyMedium,
+                    color =
+                        MaterialTheme
+                            .colorScheme
+                            .onSurfaceVariant
+                )
+
+                Spacer(
+                    modifier =
+                        Modifier.height(12.dp)
+                )
+
+                OutlinedButton(
+                    modifier =
+                        Modifier.fillMaxWidth(),
+                    onClick = {
+                        if (!hasFreeGoal) {
+                            showCreateDialog =
+                                true
+                        } else if (
+                            isPro
+                        ) {
+                            showCreateDialog =
+                                true
+                        } else {
+                            onProRequested()
+                        }
+                    }
+                ) {
+                    Text(
+                        if (hasFreeGoal) {
+                            "+ New goal · PRO"
+                        } else {
+                            "+ New goal"
+                        }
+                    )
+                }
+
+                Spacer(
+                    modifier =
+                        Modifier.height(16.dp)
+                )
+
+                goals.forEach { goal ->
+                    FinancialGoalCard(
+                        goal = goal,
+                        calculation =
+                            calculationFor(
+                                goal
+                            ),
+                        isProGoal =
+                            goal.id !=
+                                    "primary",
+                        rosterName =
+                            rosterName,
+                        onEdit = {
+                            if (
+                                goal.id ==
+                                "primary" ||
+                                isPro
+                            ) {
+                                draftGoal =
+                                    null
+
+                                editingGoalId =
+                                    goal.id
+
+                                loadEditFields(
+                                    goal
+                                )
+
+                                mode =
+                                    FinancialGoalMode.EDIT
+                            } else {
+                                onProRequested()
+                            }
+                        },
+                        onDelete = {
+                            pendingDeleteGoal =
+                                goal
+                        }
+                    )
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(
+                                14.dp
+                            )
+                    )
+                }
+
+            } else {
+                val goal =
+                    editingGoal
+
+                if (goal == null) {
+                    Text(
+                        "Goal not found"
+                    )
+                } else {
+                    FinancialGoalEditFields(
+                        goalName =
+                            goalName,
+                        onGoalNameChange = {
+                            goalName = it
+                            validationError =
+                                null
+                        },
+                        targetAmount =
+                            targetAmount,
+                        onTargetAmountChange = {
+                            targetAmount = it
+                            validationError =
+                                null
+                        },
+                        currentAmount =
+                            currentAmount,
+                        onCurrentAmountChange = {
+                            currentAmount = it
+                            validationError =
+                                null
+                        },
+                        contributionPerPay =
+                            contributionPerPay,
+                        onContributionPerPayChange = {
+                            contributionPerPay =
+                                it
+                            validationError =
+                                null
+                        },
+                        payFrequencyDays =
+                            payFrequencyDays,
+                        onPayFrequencyDaysChange = {
+                            payFrequencyDays =
+                                it
+                            validationError =
+                                null
+                        },
+                        contributionTiming =
+                            contributionTiming,
+                        onContributionTimingChange = {
+                            contributionTiming = it
+                            validationError =
+                                null
+                        },
+                        rosterName = rosterName,
+                        rosterAvailable =
+                            isRosterWorkDay != null
+                    )
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(
+                                24.dp
+                            )
+                    )
+
+                    Button(
+                        modifier =
+                            Modifier.fillMaxWidth(),
+                        onClick = {
+                            keyboardController
+                                ?.hide()
+
+                            focusManager
+                                .clearFocus()
+
+                            val targetValue =
+                                targetAmount
+                                    .finiteNumber()
+
+                            val currentValue =
+                                currentAmount
+                                    .finiteNumber()
+
+                            val contributionValue =
+                                contributionPerPay
+                                    .finiteNumber()
+
+                            val frequencyValue =
+                                payFrequencyDays
+                                    .toIntOrNull()
+
+                            validationError =
+                                when {
+                                    goalName
+                                        .trim()
+                                        .isEmpty() ->
+                                        "Enter a goal name"
+
+                                    targetValue == null ||
+                                            targetValue <=
+                                            0.0 ->
+                                        "Enter a valid target amount"
+
+                                    currentValue == null ||
+                                            currentValue <
+                                            0.0 ->
+                                        "Enter valid current savings"
+
+                                    contributionValue ==
+                                            null ||
+                                            contributionValue <
+                                            0.0 ->
+                                        "Enter a valid contribution"
+
+                                    currentValue <
+                                            targetValue &&
+                                            contributionValue ==
+                                            0.0 ->
+                                        "Enter a contribution greater than zero"
+
+                                    contributionTiming ==
+                                            GoalContributionTiming
+                                                .FIXED_DAYS &&
+                                            (
+                                                frequencyValue ==
+                                                    null ||
+                                                frequencyValue <=
+                                                    0
+                                            ) ->
+                                        "Enter a valid pay frequency"
+
+                                    contributionTiming != GoalContributionTiming.FIXED_DAYS &&
+                                            isRosterWorkDay ==
+                                                null ->
+                                        "Create a roster to use completed swings"
+
+                                    else ->
+                                        null
+                                }
+
+                            if (
+                                validationError ==
+                                null
+                            ) {
+                                val savedGoal =
+                                    goal.copy(
+                                        name =
+                                            goalName
+                                                .trim(),
+                                        targetAmount =
+                                            targetValue!!,
+                                        currentAmount =
+                                            currentValue!!,
+                                        contributionPerPay =
+                                            contributionValue!!,
+                                        payFrequencyDays =
+                                            frequencyValue
+                                                ?: 14,
+                                        contributionTiming =
+                                            contributionTiming
+                                    )
+
+                                financePreferences.saveFinancialGoal(savedGoal)
+
+                                returnToList()
+                            }
+                        }
+                    ) {
+                        Text(
+                            "Save & calculate"
+                        )
+                    }
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(8.dp)
+                    )
+
+                    OutlinedButton(
+                        modifier =
+                            Modifier.fillMaxWidth(),
+                        onClick = {
+                            returnToList()
+                        }
+                    ) {
+                        Text(
+                            if (
+                                draftGoal != null
+                            ) {
+                                "Cancel new goal"
+                            } else {
+                                "Cancel edit"
+                            }
+                        )
+                    }
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(
+                                8.dp
+                            )
+                    )
+
+                    OutlinedButton(
+                        modifier =
+                            Modifier.fillMaxWidth(),
+                        onClick = {
+                            pendingDeleteGoal =
+                                goal
+                        }
+                    ) {
+                        Text(
+                            "Delete goal"
+                        )
+                    }
+
+                    validationError
+                        ?.let { error ->
+
+                            Spacer(
+                                modifier =
+                                    Modifier.height(
+                                        12.dp
+                                    )
+                            )
+
+                            Text(error)
+                        }
+                }
+            }
+
+            Spacer(
+                modifier =
+                    Modifier.height(20.dp)
+            )
+        }
+    }
 }
 
 @Composable
-internal fun IosFinancialGoalScreen(onBack: () -> Unit) {
-    val prefs = remember { NSUserDefaults.standardUserDefaults }
-    var target by remember { mutableStateOf(prefs.stringForKey(GOAL_TARGET) ?: "") }
-    var current by remember { mutableStateOf(prefs.stringForKey(GOAL_CURRENT) ?: "0") }
-    var contribution by remember { mutableStateOf(prefs.stringForKey(GOAL_CONTRIBUTION) ?: "") }
-    var frequency by remember { mutableStateOf(prefs.stringForKey(GOAL_FREQUENCY) ?: "14") }
-    var result by remember { mutableStateOf<FinancialGoalResult?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+private fun FinancialGoalCard(
+    goal: FinancialGoal,
+    calculation: FinancialGoalResult?,
+    isProGoal: Boolean,
+    rosterName: String?,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var expanded by remember(goal.id) { mutableStateOf(false) }
+    Surface(
+        modifier =
+            Modifier.fillMaxWidth(),
+        shape =
+            MaterialTheme
+                .shapes
+                .medium,
+        color =
+            MaterialTheme
+                .colorScheme
+                .surfaceVariant
     ) {
-        TextButton(onClick = onBack) { Text("Back to Tools") }
-        Text("Financial Goals", style = MaterialTheme.typography.headlineMedium)
-        OutlinedTextField(
-            value = target, onValueChange = { target = it; result = null },
-            label = { Text("Target amount (AUD)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = current, onValueChange = { current = it; result = null },
-            label = { Text("Current savings (AUD)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = contribution, onValueChange = { contribution = it; result = null },
-            label = { Text("Contribution per pay (AUD)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        OutlinedTextField(
-            value = frequency, onValueChange = { frequency = it; result = null },
-            label = { Text("Pay frequency (days)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        Button(onClick = {
-            val t = target.toDoubleOrNull()
-            val s = current.toDoubleOrNull()
-            val p = contribution.toDoubleOrNull()
-            val f = frequency.toIntOrNull()
-            error = when {
-                t == null || !t.isFinite() || t <= 0 -> "Enter a valid target amount"
-                s == null || !s.isFinite() || s < 0 -> "Enter valid current savings"
-                p == null || !p.isFinite() || p < 0 -> "Enter a valid contribution"
-                s < t && p == 0.0 -> "Contribution must be greater than zero"
-                f == null || f <= 0 -> "Enter a valid pay frequency"
-                else -> null
+        Column(
+            modifier =
+                Modifier.padding(14.dp)
+        ) {
+            Text(
+                text =
+                    if (isProGoal) {
+                        goal.name + " · PRO"
+                    } else {
+                        goal.name
+                    },
+                style =
+                    MaterialTheme
+                        .typography
+                        .titleMedium,
+                fontWeight =
+                    FontWeight.Bold
+            )
+
+            Text(
+                text = FinanceFormatter.money(goal.currentAmount) + " / " +
+                    FinanceFormatter.money(goal.targetAmount),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            calculation?.let { summary ->
+                Text(
+                    text = "Estimated completion: " +
+                        today().plusDays(summary.daysRequired.toLong())
+                            .goalDate(),
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
-            if (error == null) {
-                val goal = FinancialGoal(t!!, s!!, p!!, f!!)
-                val projection = runCatching { FinancialGoalCalculator.calculate(goal) }
-                error = projection.exceptionOrNull()?.message
-                result = projection.getOrNull()
-                if (result != null) {
-                    prefs.setObject(target, forKey = GOAL_TARGET)
-                    prefs.setObject(current, forKey = GOAL_CURRENT)
-                    prefs.setObject(contribution, forKey = GOAL_CONTRIBUTION)
-                    prefs.setObject(frequency, forKey = GOAL_FREQUENCY)
+            Spacer(modifier = Modifier.height(6.dp))
+            val progress = if (goal.targetAmount > 0.0)
+                (goal.currentAmount / goal.targetAmount).toFloat().coerceIn(0f, 1f)
+                else 0f
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth()
+            )
+            TextButton(
+                onClick = { expanded = !expanded },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (expanded) "Show less" else "Details and actions") }
+            if (expanded) {
+            if (goal.targetAmount > 0.0) {
+                Spacer(
+                    modifier =
+                        Modifier.height(6.dp)
+                )
+
+                Text(
+                    text =
+                        FinanceFormatter.money(
+                            goal.currentAmount
+                        ) +
+                                " of " +
+                                FinanceFormatter.money(
+                                    goal.targetAmount
+                                ),
+                    style =
+                        MaterialTheme
+                            .typography
+                            .bodyLarge,
+                    fontWeight =
+                        FontWeight.Medium
+                )
+
+                Text(
+                    text =
+                        FinanceFormatter.money(
+                            goal.contributionPerPay
+                        ) +
+                                when (
+                                    goal.contributionTiming
+                                ) {
+                                    GoalContributionTiming
+                                        .FIXED_DAYS ->
+                                        " every " +
+                                                goal.payFrequencyDays +
+                                                " days"
+
+                                    GoalContributionTiming
+                                        .COMPLETED_SWING ->
+                                        " per completed swing"
+
+                                    GoalContributionTiming.WORKING_WEEK ->
+                                        " per working week"
+                                },
+                    style =
+                        MaterialTheme
+                            .typography
+                            .bodyMedium,
+                    color =
+                        MaterialTheme
+                            .colorScheme
+                            .onSurfaceVariant
+                )
+
+                if (
+                    goal.contributionTiming ==
+                    GoalContributionTiming
+                        .COMPLETED_SWING &&
+                    rosterName != null
+                ) {
+                    Text(
+                        text =
+                            "Roster: " +
+                                    rosterName,
+                        style =
+                            MaterialTheme
+                                .typography
+                                .bodySmall,
+                        color =
+                            MaterialTheme
+                                .colorScheme
+                                .onSurfaceVariant
+                    )
                 }
-            } else result = null
-        }, modifier = Modifier.fillMaxWidth()) { Text("Calculate goal") }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        result?.let {
-            val fmt = NSDateFormatter().apply { dateFormat = "yyyy-MM-dd" }
-            val today = RosterStartDate.parseIso(fmt.stringFromDate(NSDate()))
-            val projected = today?.let { date ->
-                RosterStartDate.fromEpochMillis(date.toEpochMillis() +
-                    it.daysRequired.toLong() * 86_400_000L).toIsoString()
+
+                calculation?.let { result ->
+                    val estimatedDate =
+                        today()
+                            .plusDays(
+                                result.daysRequired
+                                    .toLong()
+                            )
+
+                    Spacer(
+                        modifier =
+                            Modifier.height(6.dp)
+                    )
+
+                    Text(
+                        text =
+                            "Est. " +
+                                    estimatedDate
+                                        .goalDate() +
+                                    " · " +
+                                    result.contributionsRequired +
+                                    " contributions",
+                        style =
+                            MaterialTheme
+                                .typography
+                                .bodyMedium,
+                        fontWeight =
+                            FontWeight.SemiBold
+                    )
+                }
+            } else {
+                Spacer(
+                    modifier =
+                        Modifier.height(4.dp)
+                )
+
+                Text(
+                    text = "Not configured yet",
+                    style =
+                        MaterialTheme
+                            .typography
+                            .bodyMedium,
+                    color =
+                        MaterialTheme
+                            .colorScheme
+                            .onSurfaceVariant
+                )
             }
-            Text("Amount remaining: ${goalMoney(it.amountRemaining)}")
-            Text("Contributions required: ${it.contributionsRequired}")
-            Text("Time required: ${it.daysRequired} days")
-            Text("Approximate weeks: ${it.daysRequired / 7.0}")
-            Text("Approximate months: ${it.daysRequired / 30.44}")
-            projected?.let { date -> Text("Estimated goal date: $date") }
+
+            Spacer(
+                modifier = Modifier.height(8.dp)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    modifier =
+                        Modifier.weight(1f),
+                    onClick = onEdit
+                ) {
+                    Text("Edit")
+                }
+
+                TextButton(
+                    modifier =
+                        Modifier.weight(1f),
+                    onClick = onDelete
+                ) {
+                    Text("Delete")
+                }
+            }
+            }
         }
-        Text("Projection assumes equal contributions at each pay interval.",
-            style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun FinancialGoalEditFields(
+    goalName: String,
+    onGoalNameChange: (String) -> Unit,
+    targetAmount: String,
+    onTargetAmountChange: (String) -> Unit,
+    currentAmount: String,
+    onCurrentAmountChange: (String) -> Unit,
+    contributionPerPay: String,
+    onContributionPerPayChange: (String) -> Unit,
+    payFrequencyDays: String,
+    onPayFrequencyDaysChange: (String) -> Unit,
+    contributionTiming:
+        GoalContributionTiming,
+    onContributionTimingChange:
+        (GoalContributionTiming) -> Unit,
+    rosterName: String?,
+    rosterAvailable: Boolean
+) {
+    OutlinedTextField(
+        value = goalName,
+        onValueChange =
+            onGoalNameChange,
+        label = {
+            Text(
+                text =
+                    "Goal name",
+                style =
+                    MaterialTheme
+                        .typography
+                        .bodyLarge,
+                fontWeight =
+                    FontWeight.Medium
+            )
+        },
+        textStyle =
+            MaterialTheme
+                .typography
+                .titleMedium,
+        singleLine = true,
+        modifier =
+            Modifier.fillMaxWidth()
+    )
+
+    Spacer(
+        modifier =
+            Modifier.height(12.dp)
+    )
+
+    OutlinedTextField(
+        value = targetAmount,
+        onValueChange =
+            onTargetAmountChange,
+        label = {
+            Text(
+                text =
+                    "Target amount",
+                style =
+                    MaterialTheme
+                        .typography
+                        .bodyLarge,
+                fontWeight =
+                    FontWeight.Medium
+            )
+        },
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType =
+                    KeyboardType.Decimal
+            ),
+        textStyle =
+            MaterialTheme
+                .typography
+                .titleMedium,
+        modifier =
+            Modifier.fillMaxWidth()
+    )
+
+    Spacer(
+        modifier =
+            Modifier.height(12.dp)
+    )
+
+    OutlinedTextField(
+        value = currentAmount,
+        onValueChange =
+            onCurrentAmountChange,
+        label = {
+            Text(
+                text =
+                    "Current savings",
+                style =
+                    MaterialTheme
+                        .typography
+                        .bodyLarge,
+                fontWeight =
+                    FontWeight.Medium
+            )
+        },
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType =
+                    KeyboardType.Decimal
+            ),
+        textStyle =
+            MaterialTheme
+                .typography
+                .titleMedium,
+        modifier =
+            Modifier.fillMaxWidth()
+    )
+
+    Spacer(
+        modifier =
+            Modifier.height(12.dp)
+    )
+
+    OutlinedTextField(
+        value =
+            contributionPerPay,
+        onValueChange =
+            onContributionPerPayChange,
+        label = {
+            Text(
+                text =
+                    "Contribution per payment",
+                style =
+                    MaterialTheme
+                        .typography
+                        .bodyLarge,
+                fontWeight =
+                    FontWeight.Medium
+            )
+        },
+        keyboardOptions =
+            KeyboardOptions(
+                keyboardType =
+                    KeyboardType.Decimal
+            ),
+        textStyle =
+            MaterialTheme
+                .typography
+                .titleMedium,
+        modifier =
+            Modifier.fillMaxWidth()
+    )
+
+    Spacer(
+        modifier =
+            Modifier.height(12.dp)
+    )
+
+    Text(
+        text = "Contribution timing",
+        style =
+            MaterialTheme.typography
+                .bodyLarge,
+        fontWeight =
+            FontWeight.Medium
+    )
+
+    Spacer(
+        modifier =
+            Modifier.height(8.dp)
+    )
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement =
+            Arrangement.spacedBy(8.dp)
+    ) {
+        if (
+            contributionTiming ==
+            GoalContributionTiming.FIXED_DAYS
+        ) {
+            Button(
+                modifier =
+                    Modifier.weight(1f),
+                onClick = {
+                    onContributionTimingChange(
+                        GoalContributionTiming
+                            .FIXED_DAYS
+                    )
+                }
+            ) {
+                Text("Fixed pay")
+            }
+        } else {
+            OutlinedButton(
+                modifier =
+                    Modifier.weight(1f),
+                onClick = {
+                    onContributionTimingChange(
+                        GoalContributionTiming
+                            .FIXED_DAYS
+                    )
+                }
+            ) {
+                Text("Fixed pay")
+            }
+        }
+
+        if (
+            contributionTiming ==
+            GoalContributionTiming.COMPLETED_SWING
+        ) {
+            Button(
+                modifier =
+                    Modifier.weight(1f),
+                enabled = rosterAvailable,
+                onClick = {
+                    onContributionTimingChange(
+                        GoalContributionTiming
+                            .COMPLETED_SWING
+                    )
+                }
+            ) {
+                Text("Per swing")
+            }
+        } else {
+            OutlinedButton(
+                modifier =
+                    Modifier.weight(1f),
+                enabled = rosterAvailable,
+                onClick = {
+                    onContributionTimingChange(
+                        GoalContributionTiming
+                            .COMPLETED_SWING
+                    )
+                }
+            ) {
+                Text("Per swing")
+            }
+        }
+    }
+
+    Spacer(
+        modifier =
+            Modifier.height(10.dp)
+    )
+
+    if (rosterAvailable) {
+        val selected = contributionTiming == GoalContributionTiming.WORKING_WEEK
+        if (selected) {
+            Button(onClick = { onContributionTimingChange(GoalContributionTiming.WORKING_WEEK) },
+                modifier = Modifier.fillMaxWidth()) { Text("During working weeks") }
+        } else {
+            OutlinedButton(onClick = { onContributionTimingChange(GoalContributionTiming.WORKING_WEEK) },
+                modifier = Modifier.fillMaxWidth()) { Text("During working weeks") }
+        }
+    }
+    Spacer(modifier = Modifier.height(10.dp))
+
+    if (
+        contributionTiming ==
+        GoalContributionTiming.FIXED_DAYS
+    ) {
+        OutlinedTextField(
+            value =
+                payFrequencyDays,
+            onValueChange =
+                onPayFrequencyDaysChange,
+            label = {
+                Text(
+                    text =
+                        "Pay frequency in days",
+                    style =
+                        MaterialTheme
+                            .typography
+                            .bodyLarge,
+                    fontWeight =
+                        FontWeight.Medium
+                )
+            },
+            keyboardOptions =
+                KeyboardOptions(
+                    keyboardType =
+                        KeyboardType.Number
+                ),
+            textStyle =
+                MaterialTheme
+                    .typography
+                    .titleMedium,
+            modifier =
+                Modifier.fillMaxWidth()
+        )
+    } else {
+        Text(
+            text =
+                if (rosterName != null) {
+                    "Uses " +
+                            rosterName +
+                            ". A contribution is counted at the end of each WORK block; R&R days do not create a contribution."
+                } else {
+                    "Create a roster first to use completed swings."
+                },
+            style =
+                MaterialTheme.typography
+                    .bodyMedium,
+            color =
+                MaterialTheme.colorScheme
+                    .onSurfaceVariant
+        )
     }
 }
