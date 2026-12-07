@@ -10,7 +10,11 @@ struct RosterDestination: View {
     let month: String
     let invite: String
     var body: some View {
-        if page == "financePro" {
+        if page == "annualEarningsPro" {
+            RosterProView(services: services,
+                          detail: "Estimate yearly work days, hours and gross earnings with FIFOKIT Pro.",
+                          onClose: { services.navigation.openPay() })
+        } else if page == "financePro" {
             RosterProView(services: services,
                           detail: "Save and edit additional financial goals with FIFOKIT Pro.",
                           onClose: { services.navigation.closePage() })

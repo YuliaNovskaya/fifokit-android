@@ -39,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.fifokit.shared.finance.IosAnnualEarningsScreen
 import com.fifokit.shared.finance.IosPayCalculatorScreen
 import com.fifokit.shared.finance.IosFinanceStore
 import com.fifokit.shared.finance.toRosterDate
@@ -74,7 +75,7 @@ private val editIcon = ImageVector.Builder(
     }
 }.build()
 
-private enum class IosPayPage { CALCULATOR, GOALS }
+private enum class IosPayPage { CALCULATOR, ANNUAL_EARNINGS, GOALS }
 
 private enum class IosTab(val label: String) {
     EDIT("Edit"), ROSTER("Roster"), CALENDAR("Calendar"), TOOLS("Pay"), SETTINGS("More")
@@ -194,6 +195,14 @@ internal fun IosAppShell(
                         IosPayPage.CALCULATOR -> IosPayCalculatorScreen(
                             schedule, start, holidayRegions, finance, onBack = ::calendar
                         )
+                        IosPayPage.ANNUAL_EARNINGS -> if (navigation.pro) {
+                            IosAnnualEarningsScreen(schedule, start, finance.payInput(), onBack = navigation::openPay)
+                        } else {
+                            UIKitViewController(
+                                factory = { actions.screen("annualEarningsPro", null, month, "") },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         IosPayPage.GOALS -> IosFinancialGoalScreen(
                             finance, navigation.pro, onBack = ::calendar,
                             onProRequested = { calendar(); navigation.page = "financePro" },
@@ -258,6 +267,10 @@ private fun PayMenu(onClose: () -> Unit, onSelect: (IosPayPage) -> Unit) {
             onSelect(IosPayPage.CALCULATOR)
         }
         HorizontalDivider()
+        ActionMenuRow("Annual Earnings · PRO", "Estimate yearly work days, hours and gross earnings.") {
+            onSelect(IosPayPage.ANNUAL_EARNINGS)
+        }
+        HorizontalDivider()
         ActionMenuRow("Financial Goal", "Estimate how long it will take to reach a savings target.") {
             onSelect(IosPayPage.GOALS)
         }
@@ -290,7 +303,7 @@ private fun ActionMenuRow(title: String, description: String, onClick: () -> Uni
     val icon = remember(title) {
         val data = when (title) {
             "Financial Goal" -> "M14.4,6l-0.4,-2H5v17h2v-7h5.6l0.4,2h7V6z"
-            "FIFO Pay Calculator" -> "M19,3H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2z M6,6h12v3H6z M6,11h3v3H6z M11,11h3v3h-3z M16,11h2v7h-2z M6,16h3v2H6z M11,16h3v2h-3z"
+            "FIFO Pay Calculator", "Annual Earnings · PRO" -> "M19,3H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0,-1.1 -0.9,-2 -2,-2z M6,6h12v3H6z M6,11h3v3H6z M11,11h3v3h-3z M16,11h2v7h-2z M6,16h3v2H6z M11,16h3v2h-3z"
             "Share roster" -> "M18,16c-0.79,0 -1.5,0.31 -2.04,0.81L8.91,12.7a3.2,3.2 0,0 0,0 -1.4l7.05,-4.11A3,3 0,1 0,15 5c0,0.24 0.03,0.47 0.09,0.7L8.04,9.81a3,3 0,1 0,0 4.38l7.05,4.11A3,3 0,1 0,18 16z"
             "Shared rosters" -> "M16,11c1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3 1.34,3 3,3z M8,11c1.66,0 3,-1.34 3,-3S9.66,5 8,5 5,6.34 5,8s1.34,3 3,3z M8,13c-2.33,0 -7,1.17 -7,3.5V19h14v-2.5C15,14.17 10.33,13 8,13z M16,13c-0.29,0 -0.62,0.02 -0.97,0.05C16.2,13.9 17,15.04 17,16.5V19h6v-2.5c0,-2.33 -4.67,-3.5 -7,-3.5z"
             "Export roster" -> "M5,20h14v-2H5v2z M19,9h-4V3H9v6H5l7,7 7,-7z"
