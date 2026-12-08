@@ -17,7 +17,10 @@ class IosRosterNavigation {
     fun financeChanged() { financeRevision++ }
     fun changeFinanceSession(identifier: String) { financeSession = identifier; financeChanged() }
     fun updatePro(active: Boolean) { pro = active }
-    fun openPay() { payLinkPending = true }
+    internal var widgetProPending by mutableStateOf(false)
+    fun openWidgetPro() { payLinkPending = false; widgetProPending = true }
+    internal fun consumeWidgetPro() { widgetProPending = false }
+    fun openPay() { widgetProPending = false; payLinkPending = true }
     internal fun consumePayLink() { payLinkPending = false }
     internal var signedIn by mutableStateOf(false)
     internal var page by mutableStateOf<String?>(null)
@@ -25,7 +28,7 @@ class IosRosterNavigation {
     fun updateSession(authenticated: Boolean) { signedIn = authenticated }
     fun closePage() { page = null; inviteId = "" }
     fun showReceived() { inviteId = ""; page = "received" }
-    fun openInvite(identifier: String) { payLinkPending = false; inviteId = identifier; page = "accept" }
+    fun openInvite(identifier: String) { widgetProPending = false; payLinkPending = false; inviteId = identifier; page = "accept" }
 }
 
 interface IosRosterActions {

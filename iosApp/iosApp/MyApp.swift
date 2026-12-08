@@ -12,6 +12,7 @@ import BackgroundTasks
                 let run = Task {
                     services.reminders.scheduleBackgroundRefresh()
                     await services.reminders.refresh().value
+                    if !Task.isCancelled { await services.refreshPro() }
                     return !Task.isCancelled && services.reminders.lastError == nil
                 }
                 task.expirationHandler = { run.cancel() }

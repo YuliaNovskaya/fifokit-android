@@ -123,6 +123,11 @@ internal class IosRosterStore(private val preferences: NSUserDefaults) {
     }
 }
 
+class IosWidgetRoster(
+    val name: String, val start: String, val shutdown: Boolean,
+    val periods: List<RosterPeriod>, val holidays: List<String>
+)
+
 /** Settings and cloud imports use the same storage and stable IDs as the calendar. */
 class IosSettingsStore {
     private val store = IosRosterStore(NSUserDefaults.standardUserDefaults).apply {
@@ -132,6 +137,27 @@ class IosSettingsStore {
     fun rosters(): List<IosRosterData> = store.all().map {
         it.transfer(store.sharingKey(requireNotNull(it.id)), store.regions())
     }
+    fun widgetRoster(): IosWidgetRoster? {
+        val roster = store.active() ?: return null
+        val schedule = roster.schedule
+        val periods = schedule.periods.ifEmpty {
+            listOf(RosterPeriod(PeriodType.WORK, schedule.pattern.workDays),
+                RosterPeriod(PeriodType.OFF, schedule.pattern.offDays))
+        }
+        val regions = store.regions().ifEmpty { setOf(HolidayRegion.WA) }
+        // Android's widget holiday provider covers 2026 and 2027.
+        val holidays = (2026..2027).flatMap { year ->
+            regions.flatMap { region ->
+                when (region) {
+                    HolidayRegion.WA -> WesternAustraliaHolidays.forYear(year)
+                    HolidayRegion.NSW -> NewSouthWalesHolidays.forYear(year)
+                    else -> OtherStateHolidays.forYear(region, year)
+                }
+            }
+        }.map { RosterStartDate(it.year, it.month, it.day).toIsoString() }.distinct().sorted()
+        return IosWidgetRoster(roster.name, roster.startDate.toIsoString(), schedule.shutdown, periods, holidays)
+    }
+
     fun activeKey(): String = store.active()?.id?.let(store::sharingKey).orEmpty()
     fun regions(): String = store.regions().joinToString(",") { it.name }
     fun setRegions(codes: String) = store.setRegions(HolidayRegion.entries.filter { it.name in codes.split(',') }.toSet())

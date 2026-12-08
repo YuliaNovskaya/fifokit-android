@@ -3,7 +3,14 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleURLTypes</key>
-    <array><dict><key>CFBundleURLSchemes</key><array><string>$(FIFOKIT_GOOGLE_URL_SCHEME)</string></array></dict></array>
+    <array>
+        <dict><key>CFBundleURLSchemes</key><array><string>$(FIFOKIT_GOOGLE_URL_SCHEME)</string></array></dict>
+        <dict>
+            <key>CFBundleURLName</key><string>com.fifokit.iosApp.widgets</string>
+            <key>CFBundleTypeRole</key><string>Editor</string>
+            <key>CFBundleURLSchemes</key><array><string>fifokit-widget</string></array>
+        </dict>
+    </array>
     <key>BGTaskSchedulerPermittedIdentifiers</key>
     <array><string>com.fifokit.iosApp.roster-reminders</string></array>
     <key>UIBackgroundModes</key>

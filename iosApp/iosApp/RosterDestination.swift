@@ -10,7 +10,9 @@ struct RosterDestination: View {
     let month: String
     let invite: String
     var body: some View {
-        if page == "settings" {
+        if page == "widgetPro" {
+            RosterProView(services: services, settings: true, onClose: { services.navigation.closePage() })
+        } else if page == "settings" {
             MoreSettingsView(services: services)
         } else if page == "annualEarningsPro" {
             RosterProView(services: services,

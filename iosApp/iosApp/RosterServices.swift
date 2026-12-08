@@ -7,6 +7,8 @@ import FirebaseAuth
 import FirebaseFirestore
 import GoogleSignIn
 import StoreKit
+import WidgetKit
+import OSLog
 import sharedKit
 
 @MainActor
@@ -14,6 +16,10 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     let navigation = IosRosterNavigation()
     @Published private(set) var user: User?
     @Published private(set) var isPro = false
+    private var checkedPro = false
+    private var widgetProUntil: Date?
+    private var proRefreshRevision = 0
+    private let widgetLog = Logger(subsystem: "com.fifokit.iosApp", category: "Widgets")
     @Published private(set) var syncError: String?
     let preferences = MorePreferences()
     lazy var reminders = RosterReminders(preferences)
@@ -90,24 +96,47 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     }
 
     func refreshPro() async {
+        proRefreshRevision += 1
+        let revision = proRefreshRevision
         var found = false
+        var latestExpiry: Date?
+        var hasOpenEndedAccess = false
         for await value in StoreKit.Transaction.currentEntitlements {
-            if case .verified(let receipt) = value, productIDs.contains(receipt.productID),
-               receipt.revocationDate == nil, !receipt.isUpgraded { found = true }
+            guard case .verified(let receipt) = value, productIDs.contains(receipt.productID),
+                  receipt.revocationDate == nil, !receipt.isUpgraded else { continue }
+            found = true
+            var expiry = receipt.expirationDate
+            if let end = expiry, end <= Date(), let status = await receipt.subscriptionStatus,
+               status.state == .inGracePeriod, case .verified(let renewal) = status.renewalInfo {
+                expiry = renewal.gracePeriodExpirationDate
+            }
+            if let expiry { latestExpiry = max(expiry, latestExpiry ?? expiry) }
+            else { hasOpenEndedAccess = true }
         }
+        guard revision == proRefreshRevision else { return }
         #if DEBUG
-        if let override = defaults.object(forKey: "com.fifokit.debug.pro") as? Bool { found = override }
+        if let override = defaults.object(forKey: "com.fifokit.debug.pro") as? Bool {
+            found = override
+            hasOpenEndedAccess = true
+        }
         #endif
+        checkedPro = true
+        widgetProUntil = found && !hasOpenEndedAccess ? latestExpiry : nil
         isPro = found
         navigation.updatePro(active: found)
+        publishWidgets()
     }
 
     #if DEBUG
     func toggleDebugPro() {
         let active = !isPro
         defaults.set(active, forKey: "com.fifokit.debug.pro")
+        proRefreshRevision += 1
+        checkedPro = true
+        widgetProUntil = nil
         isPro = active
         navigation.updatePro(active: active)
+        publishWidgets()
     }
     #endif
 
@@ -145,6 +174,8 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     }
 
     func open(_ url: URL) {
+        if url == RosterWidgetSnapshot.openApp { return }
+        if url == RosterWidgetSnapshot.openPro { navigation.openWidgetPro(); return }
         if url.scheme?.lowercased() != "https" {
             if FirebaseApp.app() != nil { _ = GIDSignIn.sharedInstance.handle(url) }
             return
@@ -278,6 +309,7 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
                     if user?.uid == uid { syncError = error.localizedDescription }
                 }
                 navigation.settingsChanged()
+                publishWidgets()
                 objectWillChange.send()
             }
         }
@@ -289,7 +321,28 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
 
     func bindRoster(_ key: String, owner: String) { defaults.set(owner, forKey: ownerKey(key)) }
 
+    func publishWidgets(forceReload: Bool = false) {
+        let previous = RosterWidgetSnapshot.read()
+        let roster = preferences.store.widgetRoster().map { data in
+            RosterWidgetSnapshot.Roster(
+                name: data.name, start: data.start, shutdown: data.shutdown,
+                periods: data.periods.map { .init(type: $0.type.name, days: Int($0.days)) },
+                holidays: data.holidays
+            )
+        }
+        let snapshot = RosterWidgetSnapshot(roster: roster,
+            isPro: checkedPro ? isPro : previous?.isPro ?? false,
+            proUntil: checkedPro ? widgetProUntil : previous?.proUntil)
+        if snapshot != previous {
+            do { try snapshot.save() }
+            catch { widgetLog.error("Could not publish widget roster: \(error.localizedDescription, privacy: .public)"); return }
+        } else if !forceReload { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: RosterWidgetSnapshot.swingKind)
+        WidgetCenter.shared.reloadTimelines(ofKind: RosterWidgetSnapshot.calendarKind)
+    }
+
     func selectionChanged() {
+        publishWidgets()
         preferences.record(preferences.settingsKey(user?.uid))
         reminders.refresh()
     }
@@ -363,6 +416,7 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
             accountOperation = nil
             navigation.setAccountOperation(running: false)
             navigation.settingsChanged()
+            publishWidgets()
             refreshReceivedReminders()
             if autoSyncRequested { requestAccountSync() }
             if financeSyncRequested { requestFinanceSync() }

@@ -118,6 +118,14 @@ internal fun IosAppShell(
             payMenu = true
         }
     }
+    androidx.compose.runtime.LaunchedEffect(navigation.widgetProPending, navigation.accountBusy) {
+        if (navigation.widgetProPending && !navigation.accountBusy) {
+            navigation.consumeWidgetPro()
+            menu = false
+            payMenu = false
+            navigation.page = "widgetPro"
+        }
+    }
     if (menu && page != "accept") {
         RosterMenu(hasRoster = roster != null, onClose = { menu = false }) { action ->
             menu = false
