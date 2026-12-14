@@ -24,6 +24,8 @@ nonisolated struct RosterWidgetSnapshot: Codable, Equatable, Sendable {
     var roster: Roster?
     var isPro: Bool
     var proUntil: Date?
+    // Optional so snapshots saved before appearance settings still decode.
+    var appearance: String? = nil
     // A relaunch after travel invalidates entries scheduled in the previous time zone.
     var timeZoneID = TimeZone.current.identifier
     static let empty = Self(roster: nil, isPro: false, proUntil: nil)

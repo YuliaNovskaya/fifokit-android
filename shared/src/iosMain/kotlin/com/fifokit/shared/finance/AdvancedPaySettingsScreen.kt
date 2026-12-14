@@ -106,7 +106,7 @@ internal fun AdvancedPaySettingsScreen(store: IosFinanceStore, onBack: () -> Uni
                 onPipTypeChange = { profile = profile.copy(pipType = it); saved = false },
                 onPipValueChange = { pipValueText = it; saved = false }
             )
-            Text("Rules are contract-specific. Advanced settings are saved locally; calculations are not yet connected to Basic mode.", style = MaterialTheme.typography.bodySmall)
+            Text("Enter the pay rates and conditions from your contract, award or enterprise agreement. Results are estimates.", style = MaterialTheme.typography.bodySmall)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (saved) Text("Advanced pay settings saved")
             Button(onClick = {

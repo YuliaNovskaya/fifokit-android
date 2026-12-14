@@ -33,43 +33,80 @@ struct RosterWidgetProvider: TimelineProvider {
     }
 }
 
-enum WidgetPalette {
-    static let background = Color(red: 17/255, green: 17/255, blue: 17/255)
-    static let off = Color(red: 36/255, green: 36/255, blue: 36/255)
+struct WidgetPalette {
+    let scheme: ColorScheme
+    init(appearance: String?, system: ColorScheme) {
+        switch appearance {
+        case "light": scheme = .light
+        case "dark": scheme = .dark
+        default: scheme = system
+        }
+    }
+
     static let orange = Color(red: 245/255, green: 166/255, blue: 35/255)
     static let day = Color(red: 35/255, green: 173/255, blue: 35/255)
     static let night = Color(red: 57/255, green: 73/255, blue: 171/255)
-    static let holiday = Color(red: 245/255, green: 203/255, blue: 102/255)
-    static let secondary = Color(white: 0.78)
+    static let holiday = Color(red: 196/255, green: 181/255, blue: 253/255)
+    static let ink = Color(white: 17/255)
+
+    var background: Color { scheme == .dark ? Self.ink : Color(white: 0.98) }
+    var inactive: Color { scheme == .dark ? Color(white: 27/255) : .white }
+    var off: Color { scheme == .dark ? Color(white: 48/255) : Color(white: 231/255) }
+    var foreground: Color { scheme == .dark ? .white : Self.ink }
+    var secondary: Color { scheme == .dark ? Color(white: 0.78) : Color(white: 0.32) }
+    var accent: Color { scheme == .dark ? Self.orange : Color(red: 168/255, green: 91/255, blue: 0) }
+
+    func shift(_ type: String?) -> Color {
+        switch type {
+        case "WORK": return Self.orange
+        case "DAY": return Self.day
+        case "NIGHT": return Self.night
+        case "OFF": return off
+        default: return inactive
+        }
+    }
+
+    func shiftText(_ type: String?) -> Color {
+        switch type {
+        case "WORK", "DAY": return Self.ink
+        case "NIGHT": return .white
+        default: return foreground
+        }
+    }
 }
 
 struct WidgetEmptyRoster: View {
+    let palette: WidgetPalette
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text("No active roster").font(.headline.bold())
-            Text("Open FIFOKIT to create a roster").font(.caption).foregroundStyle(WidgetPalette.secondary)
+            Text("Open FIFOKIT to create a roster").font(.caption).foregroundStyle(palette.secondary)
         }
     }
 }
 
 struct SwingWidgetView: View {
     let entry: RosterWidgetEntry
+    @Environment(\.colorScheme) private var systemColorScheme
+    private var palette: WidgetPalette { WidgetPalette(appearance: entry.snapshot.appearance, system: systemColorScheme) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("FIFOKIT").font(.caption.bold()).foregroundStyle(WidgetPalette.orange)
+            Text("FIFOKIT").font(.caption.bold()).foregroundStyle(palette.accent)
             if let calendar = WidgetRosterCalendar(entry.snapshot.roster) {
                 let swing = calendar.swing(on: entry.date)
                 Text(swing.title).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.65)
                 Text(swing.period).lineLimit(1)
                 Text(swing.change).lineLimit(1)
-                Text(swing.next).fontWeight(.semibold).foregroundStyle(WidgetPalette.orange)
+                Text(swing.next).fontWeight(.semibold).foregroundStyle(palette.accent)
                     .lineLimit(1).minimumScaleFactor(0.70)
-                Text(calendar.roster.name).font(.caption.bold()).foregroundStyle(WidgetPalette.secondary).lineLimit(1)
-            } else { WidgetEmptyRoster() }
+                Text(calendar.roster.name).font(.caption.bold()).foregroundStyle(palette.secondary).lineLimit(1)
+            } else { WidgetEmptyRoster(palette: palette) }
         }
-        .font(.subheadline).foregroundStyle(.white)
+        .font(.subheadline).foregroundStyle(palette.foreground)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).padding(12)
-        .containerBackground(for: .widget) { WidgetPalette.background }
+        .containerBackground(for: .widget) { palette.background }
+        .environment(\.colorScheme, palette.scheme)
         .widgetURL(RosterWidgetSnapshot.openApp)
     }
 }

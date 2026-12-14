@@ -41,6 +41,12 @@ struct MoreSettingsView: View {
            let url = URL(string: value), url.scheme == "https", url.host == "apps.apple.com" { return value }
         return "https://fifokit.com"
     }
+    private func centeredButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).frame(maxWidth: .infinity, alignment: .center).contentShape(Rectangle())
+        }
+    }
+
     var body: some View {
         if page == "pro" {
             RosterProView(services: services, settings: true, onClose: { page = "settings" })
@@ -52,13 +58,25 @@ struct MoreSettingsView: View {
                     } else {
                         List {
                             Section {
-                                Button(services.isPro ? "FIFOKIT Pro - Active" : "FIFOKIT Pro") { page = "pro" }
-                                Button("Account & cloud sync") { page = "account" }
-                                Button("Share FIFOKIT") { sharing = true }
+                                centeredButton(services.isPro ? "FIFOKIT Pro - Active" : "FIFOKIT Pro") { page = "pro" }
+                                centeredButton("Account & cloud sync") { page = "account" }
+                                centeredButton("Share FIFOKIT") { sharing = true }
                                 #if DEBUG
-                                Button(services.isPro ? "Debug: Set Free" : "Debug: Set Pro") { services.toggleDebugPro() }
-                                Button("Debug: Make review eligible") { services.preferences.makeReviewEligible() }
+                                centeredButton(services.isPro ? "Debug: Set Free" : "Debug: Set Pro") { services.toggleDebugPro() }
+                                centeredButton("Debug: Make review eligible") { services.preferences.makeReviewEligible() }
                                 #endif
+                            }
+                            Section("Appearance") {
+                                Picker("Appearance", selection: Binding(
+                                    get: { services.appearance },
+                                    set: { services.setAppearance($0) }
+                                )) {
+                                    Text("System default").tag("system")
+                                    Text("Light").tag("light")
+                                    Text("Dark").tag("dark")
+                                }
+                                .pickerStyle(.inline)
+                                .labelsHidden()
                             }
                             Section("Notifications") {
                                 let enabled = RosterReminders.enabled(status)

@@ -4,87 +4,136 @@ import WidgetKit
 struct CompactCalendarWidgetView: View {
     let entry: RosterWidgetEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var systemColorScheme
     private var unlocked: Bool { entry.snapshot.hasPro(at: entry.date) }
     private var large: Bool { family == .systemLarge }
+    private var palette: WidgetPalette { WidgetPalette(appearance: entry.snapshot.appearance, system: systemColorScheme) }
 
     var body: some View {
         Group {
             if !unlocked {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("ROSTER CALENDAR").font(.headline.bold())
-                    Text("FIFOKIT Pro · Tap to unlock").font(.subheadline.bold()).foregroundStyle(WidgetPalette.orange)
+                    Text("FIFOKIT Pro · Tap to unlock").font(.subheadline.bold()).foregroundStyle(palette.accent)
                 }
             } else if let calendar = WidgetRosterCalendar(entry.snapshot.roster) {
                 monthGrid(calendar)
-            } else { WidgetEmptyRoster() }
+            } else { WidgetEmptyRoster(palette: palette) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: unlocked ? .topLeading : .leading)
         .padding(large ? 12 : 8)
-        .foregroundStyle(.white)
-        .containerBackground(for: .widget) { WidgetPalette.background }
+        .foregroundStyle(palette.foreground)
+        .containerBackground(for: .widget) { palette.background }
+        .environment(\.colorScheme, palette.scheme)
         .widgetURL(unlocked ? RosterWidgetSnapshot.openApp : RosterWidgetSnapshot.openPro)
     }
 
     private func monthGrid(_ calendar: WidgetRosterCalendar) -> some View {
         let weeks = calendar.month(containing: entry.date)
-        return VStack(alignment: .leading, spacing: large ? 4 : 1) {
-            Text("FIFOKIT · " + calendar.dateLabel(entry.date, format: "MMMM yyyy"))
-                .font(.system(size: large ? 18 : 14, weight: .bold)).lineLimit(1)
+        return VStack(alignment: .leading, spacing: large ? 5 : 2) {
+            HStack(spacing: 6) {
+                Text("FIFOKIT").foregroundStyle(palette.accent)
+                Text(calendar.dateLabel(entry.date, format: "MMMM yyyy"))
+            }
+            .font(.system(size: large ? 17 : 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
             Text(calendar.roster.name)
-                .font(.system(size: large ? 14 : 11)).foregroundStyle(WidgetPalette.secondary).lineLimit(1)
+                .font(.system(size: large ? 12 : 10)).foregroundStyle(palette.secondary).lineLimit(1)
             HStack(spacing: 2) {
                 ForEach(0..<7, id: \.self) { index in
                     Text(["M", "T", "W", "T", "F", "S", "S"][index])
-                        .font(.system(size: large ? 12 : 9, weight: .bold))
-                        .foregroundStyle(WidgetPalette.secondary).frame(maxWidth: .infinity)
+                        .font(.system(size: large ? 11 : 8, weight: .bold))
+                        .foregroundStyle(palette.secondary).frame(maxWidth: .infinity)
                 }
             }
-            ForEach(weeks.indices, id: \.self) { row in
-                HStack(spacing: 2) {
-                    ForEach(0..<7, id: \.self) { column in
-                        if let day = weeks[row][column] {
-                            CalendarWidgetDay(day: day, large: large)
-                        } else { Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity) }
-                    }
-                }.frame(maxHeight: .infinity)
-            }
-            Text("Green DAY · Blue NIGHT · Orange WORK · PH Holiday")
-                .font(.system(size: large ? 11 : 9)).foregroundStyle(WidgetPalette.secondary)
-                .lineLimit(1).minimumScaleFactor(0.75)
+            VStack(spacing: large ? 3 : 2) {
+                ForEach(weeks.indices, id: \.self) { row in
+                    HStack(spacing: large ? 3 : 2) {
+                        ForEach(0..<7, id: \.self) { column in
+                            if let day = weeks[row][column] {
+                                CalendarWidgetDay(day: day, large: large, palette: palette)
+                            } else { Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity) }
+                        }
+                    }.frame(maxHeight: .infinity)
+                }
+            }.frame(maxHeight: .infinity).layoutPriority(1)
+            legend(calendar.roster)
         }
+    }
+
+    private func legend(_ roster: RosterWidgetSnapshot.Roster) -> some View {
+        let types = Set(roster.periods.map(\.type))
+        let labels = ["DAY", "NIGHT", "WORK", "OFF"].filter { types.contains($0) } + ["PH"]
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: large ? 10 : 8) {
+                ForEach(labels, id: \.self) { label in
+                    HStack(spacing: 4) {
+                        Capsule().fill(label == "PH" ? WidgetPalette.holiday : palette.shift(label))
+                            .frame(width: large ? 16 : 12, height: 5)
+                        Text(label).font(.system(size: large ? 10 : 8, weight: .semibold))
+                    }
+                }
+            }.lineLimit(1).minimumScaleFactor(0.8)
+            if large {
+                Text("Bold outline = today · PH = public holiday")
+                    .font(.system(size: 10)).foregroundStyle(palette.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            }
+        }.padding(.top, large ? 3 : 1)
     }
 }
 
 private struct CalendarWidgetDay: View {
     let day: WidgetRosterCalendar.MonthDay
     let large: Bool
-    private var background: Color {
-        switch day.shift {
-        case "DAY": return WidgetPalette.day
-        case "NIGHT": return WidgetPalette.night
-        case "WORK": return WidgetPalette.orange
-        default: return WidgetPalette.off
-        }
-    }
-    private var foreground: Color {
-        switch day.shift {
-        case "DAY", "WORK": return WidgetPalette.background
-        case "NIGHT": return .white
-        default: return day.isToday && !day.isHoliday ? WidgetPalette.orange : .white
-        }
-    }
+    let palette: WidgetPalette
+    private var topColor: Color { day.isHoliday ? WidgetPalette.holiday : palette.shift(day.shift) }
+    private var topText: Color { day.isHoliday ? WidgetPalette.ink : palette.shiftText(day.shift) }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: large ? 5 : 2) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Text(day.isToday ? "[\(day.number)]" : String(day.number))
-                .font(.system(size: large ? 16 : 11, weight: day.isToday ? .bold : .regular))
-                .foregroundStyle(foreground).lineLimit(1).minimumScaleFactor(0.65)
-                .frame(maxWidth: .infinity, maxHeight: .infinity).background(background)
-            if day.isHoliday {
-                Text("PH").font(.system(size: large ? 9 : 7, weight: .bold))
-                    .foregroundStyle(WidgetPalette.background)
-                    .frame(maxWidth: .infinity).background(WidgetPalette.holiday)
+        GeometryReader { geometry in
+            ZStack {
+                VStack(spacing: 0) {
+                    topColor.frame(height: geometry.size.height / 2)
+                    palette.shift(day.shift).frame(height: geometry.size.height / 2)
+                }
+                if large {
+                    VStack(spacing: 0) {
+                        HStack(spacing: 3) {
+                            dateNumber(size: 14)
+                            if day.isHoliday {
+                                Text("PH").font(.system(size: 7, weight: .bold)).foregroundStyle(topText)
+                            }
+                        }.frame(maxWidth: .infinity).frame(height: geometry.size.height / 2)
+                        Text(day.shift ?? "")
+                            .font(.system(size: 9, weight: .semibold)).foregroundStyle(palette.shiftText(day.shift))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .frame(maxWidth: .infinity).frame(height: geometry.size.height / 2)
+                    }
+                } else {
+                    dateNumber(size: 10)
+                }
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .clipShape(shape)
+            .overlay {
+                if day.isToday { shape.strokeBorder(palette.foreground, lineWidth: large ? 2.5 : 1.5) }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(day.number), \(day.shift ?? "Outside roster")" +
+                            (day.isHoliday ? ", public holiday" : "") + (day.isToday ? ", today" : ""))
+    }
+
+    private func dateNumber(size: CGFloat) -> some View {
+        Text(String(day.number))
+            .font(.system(size: size, weight: day.isToday ? .heavy : .semibold))
+            .foregroundStyle(day.isToday ? palette.background : topText)
+            .lineLimit(1).minimumScaleFactor(0.75)
+            .padding(.horizontal, day.isToday ? (large ? 4 : 3) : 1)
+            .background {
+                if day.isToday { RoundedRectangle(cornerRadius: 3).fill(palette.foreground) }
+                else if day.isHoliday && !large { RoundedRectangle(cornerRadius: 2).fill(WidgetPalette.holiday) }
+            }
     }
 }

@@ -6,7 +6,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.NavigationBarItemDefaults
+import com.fifokit.shared.ui.FifoOrange
+import com.fifokit.shared.ui.FifoSurface
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon
@@ -155,17 +161,33 @@ internal fun IosAppShell(
 
     Scaffold(
         bottomBar = {
-            if ((roster != null || navigation.signedIn) && page != "accept") NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            if ((roster != null || navigation.signedIn) && page != "accept") NavigationBar(
+                containerColor = FifoSurface, tonalElevation = 0.dp
+            ) {
                 for (item in IosTab.entries) {
+                    val selected = when {
+                        payMenu -> item == IosTab.TOOLS
+                        menu || page in listOf("share", "received", "export") -> item == IosTab.ROSTER
+                        page == "settings" -> item == IosTab.SETTINGS
+                        isEditing -> item == IosTab.EDIT
+                        else -> tab == item
+                    }
+                    val shape = RoundedCornerShape(12.dp)
                     NavigationBarItem(
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp).clip(shape)
+                            .background(if (selected) Color(0xFF44331A) else Color.Transparent)
+                            .then(if (selected) Modifier.border(1.dp, FifoOrange, shape) else Modifier),
                         enabled = !navigation.accountBusy,
-                        selected = when {
-                            payMenu -> item == IosTab.TOOLS
-                            menu || page in listOf("share", "received", "export") -> item == IosTab.ROSTER
-                            page == "settings" -> item == IosTab.SETTINGS
-                            isEditing -> item == IosTab.EDIT
-                            else -> tab == item
-                        },
+                        selected = selected,
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = FifoOrange,
+                            unselectedIconColor = FifoOrange,
+                            selectedTextColor = FifoOrange,
+                            unselectedTextColor = Color(0xFFD7D7D7),
+                            indicatorColor = Color.Transparent,
+                            disabledIconColor = FifoOrange.copy(alpha = 0.38f),
+                            disabledTextColor = Color(0xFFD7D7D7).copy(alpha = 0.38f)
+                        ),
                         onClick = {
                             when (item) {
                                 IosTab.ROSTER -> { payMenu = false; menu = true }
@@ -182,15 +204,15 @@ internal fun IosAppShell(
                                     tab = item
                                 }
                             }
-
                         },
                         icon = {
                             if (item == IosTab.EDIT) Icon(editIcon, contentDescription = null)
-                            else if (item == IosTab.CALENDAR) Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onPrimary) { RosterNavIcon(item) }
-                            } else RosterNavIcon(item)
+                            else RosterNavIcon(item)
                         },
-                        label = if (item == IosTab.CALENDAR) null else ({ Text(item.label) })
+                        label = {
+                            Text(item.label, maxLines = 1,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+                        }
                     )
                 }
             }

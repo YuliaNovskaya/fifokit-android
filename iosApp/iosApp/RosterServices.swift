@@ -16,6 +16,21 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     let navigation = IosRosterNavigation()
     @Published private(set) var user: User?
     @Published private(set) var isPro = false
+    @Published private(set) var appearance = "system"
+    var preferredColorScheme: ColorScheme? {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+    func setAppearance(_ value: String) {
+        guard ["system", "light", "dark"].contains(value) else { return }
+        preferences.appearance = value
+        appearance = value
+        navigation.updateAppearance(value: value)
+        publishWidgets()
+    }
     private var checkedPro = false
     private var widgetProUntil: Date?
     private var proRefreshRevision = 0
@@ -46,6 +61,8 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
 
     override init() {
         super.init()
+        appearance = preferences.appearance
+        navigation.updateAppearance(value: appearance)
         if FirebaseApp.app() == nil,
            let url = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist"),
            let options = FirebaseOptions(contentsOfFile: url.path),
@@ -189,8 +206,7 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     }
 
     func screen(page: String, roster: IosRosterData?, month: String, invite: String) -> UIViewController {
-        UIHostingController(rootView: RosterDestination(services: self, page: page, own: roster, month: month, invite: invite)
-            .tint(.orange).preferredColorScheme(.dark))
+        UIHostingController(rootView: RosterDestination(services: self, page: page, own: roster, month: month, invite: invite))
     }
 
     func readFinance(kind: String) -> String { finance.read(kind) }
@@ -332,7 +348,8 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
         }
         let snapshot = RosterWidgetSnapshot(roster: roster,
             isPro: checkedPro ? isPro : previous?.isPro ?? false,
-            proUntil: checkedPro ? widgetProUntil : previous?.proUntil)
+            proUntil: checkedPro ? widgetProUntil : previous?.proUntil,
+            appearance: appearance)
         if snapshot != previous {
             do { try snapshot.save() }
             catch { widgetLog.error("Could not publish widget roster: \(error.localizedDescription, privacy: .public)"); return }

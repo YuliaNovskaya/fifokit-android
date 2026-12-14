@@ -5,12 +5,26 @@ import sharedKit
 
 struct RosterDestination: View {
     @ObservedObject var services: RosterServices
+    @Environment(\.colorScheme) private var systemColorScheme
     let page: String
     let own: IosRosterData?
     let month: String
     let invite: String
     var body: some View {
-        if page == "widgetPro" {
+        destination
+            .preferredColorScheme(services.preferredColorScheme)
+            .tint((services.preferredColorScheme ?? systemColorScheme) == .dark
+                  ? Color(red: 245/255, green: 166/255, blue: 35/255)
+                  : Color(red: 168/255, green: 91/255, blue: 0))
+    }
+
+    @ViewBuilder
+    private var destination: some View {
+        if page == "yearRosterPro" {
+            RosterProView(services: services,
+                          detail: "See your full roster year with FIFOKIT Pro.",
+                          onClose: { services.navigation.closePage() })
+        } else if page == "widgetPro" {
             RosterProView(services: services, settings: true, onClose: { services.navigation.closePage() })
         } else if page == "settings" {
             MoreSettingsView(services: services)
@@ -85,7 +99,7 @@ struct RosterAccount: View {
                 }
             } else {
                 Text("Sign in to back up and sync your FIFOKIT data")
-                Button("Continue with Google") {
+                Button("Sign in to continue") {
                     signingIn = true
                     problem = nil
                     Task {

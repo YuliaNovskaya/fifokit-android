@@ -6,6 +6,11 @@ import androidx.compose.runtime.setValue
 import platform.UIKit.UIViewController
 
 class IosRosterNavigation {
+    internal var dateRevision by mutableStateOf(0)
+    fun refreshCalendarDate() { dateRevision++ }
+    internal var appearance by mutableStateOf("system")
+    fun updateAppearance(value: String) { appearance = value }
+
     internal var settingsRevision by mutableStateOf(0)
     internal var accountBusy by mutableStateOf(false)
     fun settingsChanged() { settingsRevision++ }

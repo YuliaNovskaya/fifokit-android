@@ -5,7 +5,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ComposeUIViewController
 import com.fifokit.shared.ui.FifokitIosTheme
@@ -15,7 +20,7 @@ import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSUserDefaults
 import platform.UIKit.UIViewController
 
-private val monthNames = listOf(
+internal val iosMonthNames = listOf(
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
 )
@@ -24,13 +29,18 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
     val formatter = NSDateFormatter().apply { dateFormat = "yyyy-MM-dd" }
     val today = RosterStartDate.parseIso(formatter.stringFromDate(NSDate())) ?: RosterStartDate(2026, 11, 1)
     val store = IosRosterStore(NSUserDefaults.standardUserDefaults).apply { migrate(today) }
-    val currentMonth = CalendarMonth(today.year, today.month)
     return ComposeUIViewController {
+        val currentToday = remember(navigation.dateRevision) {
+            RosterStartDate.parseIso(formatter.stringFromDate(NSDate())) ?: today
+        }
+        val currentMonth = CalendarMonth(currentToday.year, currentToday.month)
         var active by remember { mutableStateOf(store.active()) }
         var rosters by remember { mutableStateOf(store.all()) }
         var regions by remember { mutableStateOf(store.regions()) }
         var draft by remember { mutableStateOf<IosRosterSnapshot?>(null) }
         var month by remember { mutableStateOf(currentMonth) }
+        var yearView by remember { mutableStateOf(false) }
+        LaunchedEffect(navigation.pro) { if (!navigation.pro) yearView = false }
 
         LaunchedEffect(navigation.settingsRevision) {
             active = store.active()
@@ -60,7 +70,7 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
             })
         }
 
-        FifokitIosTheme {
+        FifokitIosTheme(appearance = navigation.appearance) {
             Surface(modifier = Modifier.fillMaxSize()) {
                 val transfer = remember(roster, regions) {
                     roster?.id?.let { roster.transfer(store.sharingKey(it), regions) }
@@ -71,22 +81,28 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
                         holidayRegions = regions,
                         isEditing = draft != null,
                         onLeaveEditor = { if (draft != null) closeEditor() },
-                        onEditRoster = { draft = roster ?: IosRosterSnapshot(startDate = today) }
+                        onEditRoster = { draft = roster ?: IosRosterSnapshot(startDate = currentToday) }
                     ) {
                         val initial = draft
                         if (initial != null) editor(initial)
                         else if (roster == null) Column(Modifier.fillMaxWidth().padding(24.dp)) {
-                            Button(onClick = { draft = IosRosterSnapshot(startDate = today) }) { Text("Create roster") }
+                            Button(onClick = { draft = IosRosterSnapshot(startDate = currentToday) }) { Text("Create roster") }
                             if (!navigation.signedIn) TextButton(onClick = { navigation.page = "account" }) { Text("Sign in") }
                         } else IosRosterCalendar(
-                            roster, rosters, regions, month, today, onMonth = { month = it },
+                            roster, rosters, regions, month, currentToday,
+                            yearView = yearView, onMonth = { month = it },
+                            onMonthView = { yearView = false },
+                            onYearView = {
+                                if (navigation.pro) yearView = true
+                                else navigation.page = "yearRosterPro"
+                            },
                             onSelect = { selected ->
                                 selected.id?.let { store.activate(it) }
                                 actions.selectionChanged()
                                 active = selected
                                 month = currentMonth
                             },
-                            onNew = { draft = IosRosterSnapshot(startDate = today) }
+                            onNew = { draft = IosRosterSnapshot(startDate = currentToday) }
                         )
                     }
             }
@@ -101,7 +117,10 @@ private fun IosRosterCalendar(
     regions: Set<HolidayRegion>,
     month: CalendarMonth,
     today: RosterStartDate,
+    yearView: Boolean,
     onMonth: (CalendarMonth) -> Unit,
+    onMonthView: () -> Unit,
+    onYearView: () -> Unit,
     onSelect: (IosRosterSnapshot) -> Unit,
     onNew: () -> Unit
 ) {
@@ -111,10 +130,18 @@ private fun IosRosterCalendar(
     val firstOffset = month.daysFrom(start.year, start.month, start.day)
     val todayOffset = (today.toEpochMillis() - start.toEpochMillis()) / 86_400_000L
     val schedule = roster.schedule
+    val end = if (schedule.shutdown)
+        RosterStartDate.fromEpochMillis(start.toEpochMillis() + (schedule.duration - 1) * 86_400_000L) else null
     val holidays = remember(month, regions) {
         (1..month.daysInMonth).associateWith { day ->
             regions.mapNotNull { it.holidayOn(month.year, month.month, day)?.name }.distinct()
         }
+    }
+    fun previous() {
+        onMonth(if (yearView) CalendarMonth(month.year - 1, month.month) else month.previous())
+    }
+    fun next() {
+        onMonth(if (yearView) CalendarMonth(month.year + 1, month.month) else month.next())
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -130,50 +157,84 @@ private fun IosRosterCalendar(
                 DropdownMenuItem(text = { Text("+ New roster") }, onClick = { showMenu = false; onNew() })
             }
         }
-        if (todayOffset < 0) {
-            val days = -todayOffset
-            Text("Roster starts in " + days + if (days == 1L) " day" else " days")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!yearView) Button(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month") }
+            else OutlinedButton(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month") }
+            if (yearView) Button(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year") }
+            else OutlinedButton(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year · PRO") }
         }
-        schedule.status(todayOffset)?.let { status ->
-            Text("Today: " + status.period.type.label + " — day " + status.dayInPeriod + " of " + status.period.days)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = ::previous, modifier = Modifier.size(48.dp).semantics {
+                contentDescription = if (yearView) "Previous year" else "Previous month"
+            }) { Text("<", style = MaterialTheme.typography.titleLarge) }
+            Text(if (yearView) month.year.toString() else iosMonthNames[month.month - 1] + " " + month.year,
+                modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            TextButton(onClick = ::next, modifier = Modifier.size(48.dp).semantics {
+                contentDescription = if (yearView) "Next year" else "Next month"
+            }) { Text(">", style = MaterialTheme.typography.titleLarge) }
+        }
+        Text(when {
+            schedule.shutdown -> "Shutdown · ${schedule.periods.size} periods · ends ${end?.toIsoString()}"
+            schedule.custom -> "Custom sequence · ${schedule.periods.size} periods"
+            else -> schedule.pattern.label + " roster"
+        }, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            val status = schedule.status(todayOffset)
+            Text(when {
+                todayOffset < 0 -> "Roster starts in " + -todayOffset + if (todayOffset == -1L) " day" else " days"
+                status != null -> "Today: ${status.period.type.name} · day ${status.dayInPeriod} of ${status.period.days}"
+                else -> "Shutdown ended " + end?.toIsoString().orEmpty()
+            }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = {
+                selectedDay = null
+                onMonth(CalendarMonth(today.year, today.month))
+            }) { Text("Today") }
         }
         val missing = regions.filterNot { it.hasCoverageFor(month.year) }
         if (missing.isNotEmpty()) {
             Text("Holiday dates not available for " + missing.joinToString { it.name } + " " + month.year,
                 color = MaterialTheme.colorScheme.error)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = { onMonth(month.previous()) }) { Text("Previous") }
-            TextButton(onClick = { onMonth(CalendarMonth(today.year, today.month)) }) { Text("Today") }
-            OutlinedButton(onClick = { onMonth(month.next()) }) { Text("Next") }
+        Box(Modifier.fillMaxWidth().iosCalendarSwipe(onPrevious = ::previous, onNext = ::next)) {
+            if (yearView) IosRosterYearGrid(month.year, start, schedule, today, regions)
+            else IosRosterMonthGrid(month, start, schedule, today, regions,
+                selectedDay = selectedDay, onDaySelected = { selectedDay = it })
         }
-        RosterMonthGrid(
-            monthTitle = monthNames[month.month - 1] + " " + month.year,
-            daysInMonth = month.daysInMonth, firstWeekday = month.firstWeekday, firstDayOffset = firstOffset,
-            todayDayOffset = todayOffset, pattern = schedule.pattern, schedule = schedule,
-            selectedDay = selectedDay, onDaySelected = { selectedDay = it },
-            isPublicHoliday = { holidays[it].orEmpty().isNotEmpty() }
-        )
-        selectedDay?.let { day ->
-            val offset = firstOffset + day - 1
-            val period = schedule.status(offset)?.period
-            FifokitPanel {
-                Text("Selected: " + monthNames[month.month - 1] + " " + day)
-                Text(when (period?.type) {
-                    PeriodType.WORK -> "Work day"
-                    PeriodType.DAY -> "Day shift"
-                    PeriodType.NIGHT -> "Night shift"
-                    PeriodType.OFF -> "Day off"
-                    null -> if (offset < 0) "Before roster starts" else "After shutdown ends"
-                })
-                holidays[day].orEmpty().forEach { Text("Public holiday: " + it) }
+        if (!yearView) {
+            Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary)) {
+                Text(IosRosterPhrases.phraseFor(today, schedule.workOn(today, start) == true),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
             }
         }
-        if (holidays.values.any { it.isNotEmpty() }) {
-            FifokitPanel {
-                Text("Public holidays this month", style = MaterialTheme.typography.titleMedium)
-                for ((day, names) in holidays) {
-                    for (name in names) Text(day.toString() + " " + monthNames[month.month - 1] + ": " + name)
+        IosCalendarLegend(schedule)
+        if (!yearView) {
+            selectedDay?.let { day ->
+                val offset = firstOffset + day - 1
+                val period = schedule.status(offset)?.period
+                FifokitPanel {
+                    Text("Selected: " + iosMonthNames[month.month - 1] + " " + day)
+                    Text(when (period?.type) {
+                        PeriodType.WORK -> "Work day"
+                        PeriodType.DAY -> "Day shift"
+                        PeriodType.NIGHT -> "Night shift"
+                        PeriodType.OFF -> "Day off"
+                        null -> if (offset < 0) "Before roster starts" else "After shutdown ends"
+                    })
+                    holidays[day].orEmpty().forEach { Text("Public holiday: " + it) }
+                }
+            }
+            if (holidays.values.any { it.isNotEmpty() }) {
+                FifokitPanel {
+                    Text("Public holidays this month", style = MaterialTheme.typography.titleMedium)
+                    for ((day, names) in holidays) {
+                        for (name in names) Text(day.toString() + " " + iosMonthNames[month.month - 1] + ": " + name)
+                    }
                 }
             }
         }

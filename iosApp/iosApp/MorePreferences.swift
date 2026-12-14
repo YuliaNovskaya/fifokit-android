@@ -25,6 +25,14 @@ final class MorePreferences {
         }
     }
 
+    var appearance: String {
+        get {
+            let value = defaults.string(forKey: prefix + "appearance") ?? "system"
+            return ["system", "light", "dark"].contains(value) ? value : "system"
+        }
+        set { defaults.set(newValue, forKey: prefix + "appearance") }
+    }
+
     var reminders: ReminderOptions {
         get {
             guard let data = defaults.data(forKey: prefix + "reminders"),
