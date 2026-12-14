@@ -120,15 +120,9 @@ struct MoreSettingsView: View {
                         }
                     }
                 }
-                .fifokitScreenTitle(page == "account" ? "Account & cloud sync" : "Settings")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Back") {
-                            if page == "settings" { services.navigation.closePage() } else { page = "settings" }
-                        }.disabled(services.accountOperation != nil)
-                    }
-                }
+                .fifokitScreenTitle(page == "account" ? "Account & cloud sync" : "Settings", onBack: {
+                    if page == "settings" { services.navigation.closePage() } else { page = "settings" }
+                }, backDisabled: services.accountOperation != nil)
             }
             .sheet(isPresented: $sharing) { ShareActivity(items: ["Plan your FIFO roster with FIFOKIT: " + appURL]) }
             .task(id: scene) { if scene == .active { status = await services.reminders.status() } }

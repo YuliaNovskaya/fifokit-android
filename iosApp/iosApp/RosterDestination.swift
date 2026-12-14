@@ -38,16 +38,14 @@ struct RosterDestination: View {
             NavigationStack {
                 Group {
                     if page == "export", let own { RosterExportView(roster: own, month: month, services: services) }
-                    else if page == "account" { RosterAccount(services: services).fifokitScreenTitle("Account") }
+                    else if page == "account" {
+                        RosterAccount(services: services)
+                            .fifokitScreenTitle("Account", onBack: { services.navigation.closePage() },
+                                               backDisabled: services.accountOperation != nil)
+                    }
                     else if page == "share", let own { ShareRosterView(services: services, roster: own) }
                     else if page == "received" { ReceivedRostersView(services: services, own: own) }
                     else if page == "accept" { AcceptRosterView(services: services, invite: invite) }
-                }
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Back") { services.navigation.closePage() }.disabled(services.accountOperation != nil)
-                    }
                 }
             }
             .id(services.user?.uid ?? "signed-out")
@@ -184,7 +182,8 @@ private struct ShareRosterView: View {
                     }
                 }
             }.padding().frame(maxWidth: .infinity, alignment: .leading)
-        }.fifokitScreenTitle("Share roster")
+        }.fifokitScreenTitle("Share roster", onBack: { services.navigation.closePage() },
+                                   backDisabled: services.accountOperation != nil)
         .task(id: services.user?.uid) {
             access = []; url = nil; issue = nil
             if services.user != nil { do { try await refresh() } catch { issue = error.localizedDescription } }
@@ -221,7 +220,8 @@ private struct AcceptRosterView: View {
                 if busy { ProgressView() }
                 if let issue { Text(issue).foregroundStyle(.red) }
             }
-        }.padding().fifokitScreenTitle("FIFOKIT roster invite")
+        }.padding().fifokitScreenTitle("FIFOKIT roster invite", onBack: { services.navigation.closePage() },
+                                   backDisabled: services.accountOperation != nil)
     }
 }
 
@@ -258,7 +258,8 @@ private struct ReceivedRostersView: View {
                     }
                 }.refreshable { await refresh() }
             }
-        }.task(id: services.user?.uid) { await refresh() }.fifokitScreenTitle("Shared rosters")
+        }.task(id: services.user?.uid) { await refresh() }.fifokitScreenTitle("Shared rosters", onBack: { services.navigation.closePage() },
+                                   backDisabled: services.accountOperation != nil)
     }
 }
 
@@ -331,8 +332,7 @@ struct RosterProView: View {
                     }
                     if let issue { Text(issue) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding()
-            }.fifokitScreenTitle("FIFOKIT Pro").navigationBarTitleDisplayMode(.inline)
-                .toolbar { Button(settings ? "Back" : "Close") { close() } }
+            }.fifokitScreenTitle("FIFOKIT Pro", onBack: close, backLabel: settings ? "Back" : "Close")
         }
         .manageSubscriptionsSheet(isPresented: $manage)
         .onChange(of: services.isPro) { _, active in if active { issue = nil } }

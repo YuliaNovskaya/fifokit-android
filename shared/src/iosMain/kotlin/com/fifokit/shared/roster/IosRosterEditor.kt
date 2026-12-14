@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.fifokit.shared.ui.FifokitBackButton
 
 private val shortMonths = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(' ')
 
@@ -42,9 +43,7 @@ internal fun IosRosterEditor(
         Box(Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp)) {
             Text(if (isNew) "Create roster" else "Edit roster", Modifier.align(Alignment.Center),
                 style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(onClick = onCancel, modifier = Modifier.align(Alignment.CenterEnd)) {
-                Text("Back")
-            }
+            FifokitBackButton(onClick = onCancel, modifier = Modifier.align(Alignment.CenterEnd))
         }
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),

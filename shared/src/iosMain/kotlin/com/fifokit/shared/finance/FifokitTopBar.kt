@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.fifokit.shared.ui.FifokitBackButton
 
 @Composable
 internal fun FifokitTopBar(
@@ -21,7 +22,7 @@ internal fun FifokitTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(58.dp)
-            .padding(start = 8.dp, end = 8.dp, top = 8.dp)
+            .padding(horizontal = 8.dp)
     ) {
         Text(
             text = title,
@@ -33,7 +34,7 @@ internal fun FifokitTopBar(
         )
 
         if (onBack != null) {
-            androidx.compose.material3.OutlinedButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterEnd)) { Text("Back") }
+            FifokitBackButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterEnd))
         }
     }
 }
