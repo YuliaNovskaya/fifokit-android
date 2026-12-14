@@ -11,12 +11,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +27,6 @@ import com.fifokit.shared.roster.PeriodType
 import com.fifokit.shared.roster.RosterSchedule
 import com.fifokit.shared.roster.RosterStartDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun IosAnnualEarningsScreen(
     schedule: RosterSchedule,
@@ -53,11 +50,7 @@ internal fun IosAnnualEarningsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text("Annual Earnings") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("Back") } },
-                windowInsets = WindowInsets(0, 0, 0, 0)
-            )
+            FifokitTopBar(title = "Annual Earnings", onBack = onBack)
         }
     ) { padding ->
         Column(

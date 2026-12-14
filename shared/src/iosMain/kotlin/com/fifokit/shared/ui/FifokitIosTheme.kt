@@ -24,6 +24,7 @@ val FifoBackground = Color(0xFF111111)
 val FifoSurface = Color(0xFF1B1B1B)
 val FifoSurfaceVariant = Color(0xFF242424)
 val FifoOrange = Color(0xFFF5A623)
+val FifoLightAccent = Color(0xFF6650A4)
 val FifoWhite = Color(0xFFFFFFFF)
 val FifoTextSecondary = Color(0xFFB3B3B3)
 
@@ -58,16 +59,15 @@ private val darkColors = darkColorScheme(
     outlineVariant = Color(0xFF444444)
 )
 
-// Deeper orange keeps text and controls readable on light surfaces.
 private val lightColors = lightColorScheme(
-    primary = Color(0xFFA85B00),
+    primary = FifoLightAccent,
     onPrimary = Color.White,
-    primaryContainer = FifoOrange,
-    onPrimaryContainer = FifoBackground,
-    secondary = Color(0xFFA85B00),
+    primaryContainer = Color(0xFFEADDFF),
+    onPrimaryContainer = Color(0xFF21005D),
+    secondary = FifoLightAccent,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFFFDDA8),
-    onSecondaryContainer = Color(0xFF332000),
+    secondaryContainer = Color(0xFFE8DEF8),
+    onSecondaryContainer = Color(0xFF1D192B),
     tertiary = Color(0xFF60408B),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFEADDFF),

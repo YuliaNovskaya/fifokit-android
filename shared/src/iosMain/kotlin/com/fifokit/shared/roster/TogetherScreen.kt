@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import com.fifokit.shared.ui.FifokitPanel
-import com.fifokit.shared.ui.FifoOrange
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,10 +87,10 @@ internal fun TogetherScreen(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Together", style = MaterialTheme.typography.headlineMedium)
+        Text("Together", style = MaterialTheme.typography.titleLarge)
         FifokitPanel {
             Text("My roster + Partner", style = MaterialTheme.typography.titleMedium)
-            Text("$myName + $partnerName", color = FifoOrange)
+            Text("$myName + $partnerName", color = MaterialTheme.colorScheme.primary)
         }
         Button(onClick = {
             val code = UIPasteboard.generalPasteboard.string
@@ -153,7 +152,7 @@ internal fun TogetherScreen(
                     prefs.removeObjectForKey(PARTNER_PERIODS_KEY)
                     prefs.setObject(pattern.name, forKey = PARTNER_PATTERN_KEY)
                 }) {
-                    Text(pattern.label, color = if (!partnerSchedule.custom && pattern == partnerSchedule.pattern) FifoOrange else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(pattern.label, color = if (!partnerSchedule.custom && pattern == partnerSchedule.pattern) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -162,7 +161,7 @@ internal fun TogetherScreen(
             style = MaterialTheme.typography.bodySmall)
         FifokitPanel {
             Text("Next 90 days", style = MaterialTheme.typography.labelLarge)
-            Text("${summary.sharedOffDays} shared days off", style = MaterialTheme.typography.titleLarge, color = FifoOrange)
+            Text("${summary.sharedOffDays} shared days off", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         }
         summary.nextSharedOffPeriod?.let {
             Text("Next shared break: ${it.startDate.toIsoString()} to ${it.endDate.toIsoString()} (${it.days} days)")

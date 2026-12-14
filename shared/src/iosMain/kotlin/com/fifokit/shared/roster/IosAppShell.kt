@@ -6,13 +6,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.NavigationBarItemDefaults
-import com.fifokit.shared.ui.FifoOrange
-import com.fifokit.shared.ui.FifoSurface
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon
@@ -27,8 +33,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -161,59 +165,67 @@ internal fun IosAppShell(
 
     Scaffold(
         bottomBar = {
-            if ((roster != null || navigation.signedIn) && page != "accept") NavigationBar(
-                containerColor = FifoSurface, tonalElevation = 0.dp
-            ) {
-                for (item in IosTab.entries) {
-                    val selected = when {
-                        payMenu -> item == IosTab.TOOLS
-                        menu || page in listOf("share", "received", "export") -> item == IosTab.ROSTER
-                        page == "settings" -> item == IosTab.SETTINGS
-                        isEditing -> item == IosTab.EDIT
-                        else -> tab == item
-                    }
-                    val shape = RoundedCornerShape(12.dp)
-                    NavigationBarItem(
-                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp).clip(shape)
-                            .background(if (selected) Color(0xFF44331A) else Color.Transparent)
-                            .then(if (selected) Modifier.border(1.dp, FifoOrange, shape) else Modifier),
-                        enabled = !navigation.accountBusy,
-                        selected = selected,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = FifoOrange,
-                            unselectedIconColor = FifoOrange,
-                            selectedTextColor = FifoOrange,
-                            unselectedTextColor = Color(0xFFD7D7D7),
-                            indicatorColor = Color.Transparent,
-                            disabledIconColor = FifoOrange.copy(alpha = 0.38f),
-                            disabledTextColor = Color(0xFFD7D7D7).copy(alpha = 0.38f)
-                        ),
-                        onClick = {
-                            when (item) {
-                                IosTab.ROSTER -> { payMenu = false; menu = true }
-                                IosTab.TOOLS -> { menu = false; payMenu = true }
-                                IosTab.SETTINGS -> { calendar(); settingsVisit++; navigation.page = "settings" }
-                                IosTab.EDIT -> {
-                                    navigation.closePage()
-                                    tab = IosTab.CALENDAR
-                                    if (!isEditing) onEditRoster()
-                                }
-                                else -> {
-                                    navigation.closePage()
-                                    onLeaveEditor()
-                                    tab = item
+            if ((roster != null || navigation.signedIn) && page != "accept") {
+                val colors = MaterialTheme.colorScheme
+                Surface(color = colors.surface, tonalElevation = 0.dp) {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .windowInsetsPadding(NavigationBarDefaults.windowInsets)
+                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                            .selectableGroup(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        for (item in IosTab.entries) {
+                            val selected = when {
+                                payMenu -> item == IosTab.TOOLS
+                                menu || page in listOf("share", "received", "export") -> item == IosTab.ROSTER
+                                page == "settings" -> item == IosTab.SETTINGS
+                                isEditing -> item == IosTab.EDIT
+                                else -> tab == item
+                            }
+                            val alpha = if (navigation.accountBusy) 0.38f else 1f
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                Column(
+                                    Modifier.size(56.dp).clip(CircleShape)
+                                        .background(if (selected) colors.primaryContainer else Color.Transparent)
+                                        .then(if (selected) Modifier.border(1.dp, colors.primary, CircleShape) else Modifier)
+                                        .selectable(
+                                            selected = selected,
+                                            enabled = !navigation.accountBusy,
+                                            role = Role.Tab,
+                                            onClick = {
+                                                when (item) {
+                                                    IosTab.ROSTER -> { payMenu = false; menu = true }
+                                                    IosTab.TOOLS -> { menu = false; payMenu = true }
+                                                    IosTab.SETTINGS -> { calendar(); settingsVisit++; navigation.page = "settings" }
+                                                    IosTab.EDIT -> {
+                                                        navigation.closePage()
+                                                        tab = IosTab.CALENDAR
+                                                        if (!isEditing) onEditRoster()
+                                                    }
+                                                    else -> {
+                                                        navigation.closePage()
+                                                        onLeaveEditor()
+                                                        tab = item
+                                                    }
+                                                }
+                                            }
+                                        ).padding(4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    CompositionLocalProvider(LocalContentColor provides colors.primary.copy(alpha = alpha)) {
+                                        if (item == IosTab.EDIT) Icon(editIcon, contentDescription = null, modifier = Modifier.size(22.dp))
+                                        else RosterNavIcon(item)
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(item.label, maxLines = 1, fontSize = 11.sp, lineHeight = 13.sp,
+                                        color = (if (selected) colors.primary else colors.onSurfaceVariant).copy(alpha = alpha),
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                 }
                             }
-                        },
-                        icon = {
-                            if (item == IosTab.EDIT) Icon(editIcon, contentDescription = null)
-                            else RosterNavIcon(item)
-                        },
-                        label = {
-                            Text(item.label, maxLines = 1,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                         }
-                    )
+                    }
                 }
             }
         }
@@ -265,7 +277,7 @@ private fun PayMenu(onClose: () -> Unit, onSelect: (IosPayPage) -> Unit) {
     ModalBottomSheet(onDismissRequest = onClose) {
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Pay", style = MaterialTheme.typography.headlineSmall)
+            Text("Pay", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = onClose) { Text("Close") }
         }
         ActionMenuRow("FIFO Pay Calculator", "Calculate pay using your hourly, daily or salary rate.") {
@@ -288,7 +300,7 @@ private fun RosterMenu(hasRoster: Boolean, onClose: () -> Unit, onAction: (Strin
     ModalBottomSheet(onDismissRequest = onClose) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Roster", style = MaterialTheme.typography.headlineSmall)
+            Text("Roster", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = onClose) { Text("Close") }
         }
         if (hasRoster) ActionMenuRow("Share roster", "Invite a partner or family member to view the selected roster.") { onAction("share") }
@@ -343,5 +355,5 @@ private fun RosterNavIcon(item: IosTab) {
             }
         }.build()
     }
-    Icon(vector, contentDescription = if (item == IosTab.CALENDAR) "Roster calendar" else null)
+    Icon(vector, contentDescription = null, modifier = Modifier.size(22.dp))
 }

@@ -11,6 +11,7 @@ struct MoreSettingsView: View {
         self.reminders = services.reminders
     }
     @Environment(\.scenePhase) private var scene
+    @Environment(\.colorScheme) private var systemColorScheme
     @State private var page = "settings"
     @State private var status: UNAuthorizationStatus = .notDetermined
     @State private var sharing = false
@@ -110,7 +111,8 @@ struct MoreSettingsView: View {
                                             if active { values.remove(region) } else { values.insert(region) }
                                             services.updateRegions(values)
                                         }
-                                        .buttonStyle(.bordered).tint(active ? Color.orange : Color.secondary)
+                                        .buttonStyle(.bordered)
+                                        .tint(active ? FifokitPalette.accent(for: services.preferredColorScheme ?? systemColorScheme) : Color.secondary)
                                         .accessibilityAddTraits(active ? .isSelected : [])
                                     }
                                 }
@@ -118,7 +120,7 @@ struct MoreSettingsView: View {
                         }
                     }
                 }
-                .navigationTitle(page == "account" ? "Account & cloud sync" : "Settings")
+                .fifokitScreenTitle(page == "account" ? "Account & cloud sync" : "Settings")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {

@@ -64,13 +64,13 @@ struct CompactCalendarWidgetView: View {
         let types = Set(roster.periods.map(\.type))
         let labels = ["DAY", "NIGHT", "WORK", "OFF"].filter { types.contains($0) } + ["PH"]
         return VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: large ? 10 : 8) {
+            HStack(spacing: large ? 6 : 4) {
                 ForEach(labels, id: \.self) { label in
-                    HStack(spacing: 4) {
-                        Capsule().fill(label == "PH" ? WidgetPalette.holiday : palette.shift(label))
-                            .frame(width: large ? 16 : 12, height: 5)
-                        Text(label).font(.system(size: large ? 10 : 8, weight: .semibold))
-                    }
+                    Text(label).font(.system(size: large ? 10 : 8, weight: .semibold))
+                        .foregroundStyle(label == "PH" ? WidgetPalette.ink : palette.shiftText(label))
+                        .padding(.horizontal, large ? 6 : 4).padding(.vertical, large ? 3 : 2)
+                        .background(label == "PH" ? WidgetPalette.holiday : palette.shift(label),
+                                    in: RoundedRectangle(cornerRadius: 3))
                 }
             }.lineLimit(1).minimumScaleFactor(0.8)
             if large {

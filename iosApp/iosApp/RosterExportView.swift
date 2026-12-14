@@ -200,7 +200,7 @@ struct RosterExportView: View {
                 if let error { Text(error).foregroundStyle(.red) }
             }.padding()
         }
-        .navigationTitle("Export roster")
+        .fifokitScreenTitle("Export roster")
         .confirmationDialog(choice.rawValue, isPresented: $showingActions, titleVisibility: .visible) {
             Button("Save") { output(share: false) }
             Button("Share") { output(share: true) }

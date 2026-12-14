@@ -43,18 +43,18 @@ struct WidgetPalette {
         }
     }
 
-    static let orange = Color(red: 245/255, green: 166/255, blue: 35/255)
-    static let day = Color(red: 35/255, green: 173/255, blue: 35/255)
-    static let night = Color(red: 57/255, green: 73/255, blue: 171/255)
-    static let holiday = Color(red: 196/255, green: 181/255, blue: 253/255)
-    static let ink = Color(white: 17/255)
+    static let orange = FifokitPalette.work
+    static let day = FifokitPalette.day
+    static let night = FifokitPalette.night
+    static let holiday = FifokitPalette.holiday
+    static let ink = FifokitPalette.ink
 
     var background: Color { scheme == .dark ? Self.ink : Color(white: 0.98) }
     var inactive: Color { scheme == .dark ? Color(white: 27/255) : .white }
-    var off: Color { scheme == .dark ? Color(white: 48/255) : Color(white: 231/255) }
+    var off: Color { FifokitPalette.off }
     var foreground: Color { scheme == .dark ? .white : Self.ink }
     var secondary: Color { scheme == .dark ? Color(white: 0.78) : Color(white: 0.32) }
-    var accent: Color { scheme == .dark ? Self.orange : Color(red: 168/255, green: 91/255, blue: 0) }
+    var accent: Color { FifokitPalette.accent(for: scheme) }
 
     func shift(_ type: String?) -> Color {
         switch type {
@@ -68,7 +68,7 @@ struct WidgetPalette {
 
     func shiftText(_ type: String?) -> Color {
         switch type {
-        case "WORK", "DAY": return Self.ink
+        case "WORK", "DAY", "OFF": return Self.ink
         case "NIGHT": return .white
         default: return foreground
         }

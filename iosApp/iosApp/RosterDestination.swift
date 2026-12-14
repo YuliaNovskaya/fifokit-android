@@ -13,9 +13,7 @@ struct RosterDestination: View {
     var body: some View {
         destination
             .preferredColorScheme(services.preferredColorScheme)
-            .tint((services.preferredColorScheme ?? systemColorScheme) == .dark
-                  ? Color(red: 245/255, green: 166/255, blue: 35/255)
-                  : Color(red: 168/255, green: 91/255, blue: 0))
+            .tint(FifokitPalette.accent(for: services.preferredColorScheme ?? systemColorScheme))
     }
 
     @ViewBuilder
@@ -40,7 +38,7 @@ struct RosterDestination: View {
             NavigationStack {
                 Group {
                     if page == "export", let own { RosterExportView(roster: own, month: month, services: services) }
-                    else if page == "account" { RosterAccount(services: services).navigationTitle("Account") }
+                    else if page == "account" { RosterAccount(services: services).fifokitScreenTitle("Account") }
                     else if page == "share", let own { ShareRosterView(services: services, roster: own) }
                     else if page == "received" { ReceivedRostersView(services: services, own: own) }
                     else if page == "accept" { AcceptRosterView(services: services, invite: invite) }
@@ -186,7 +184,7 @@ private struct ShareRosterView: View {
                     }
                 }
             }.padding().frame(maxWidth: .infinity, alignment: .leading)
-        }.navigationTitle("Share roster")
+        }.fifokitScreenTitle("Share roster")
         .task(id: services.user?.uid) {
             access = []; url = nil; issue = nil
             if services.user != nil { do { try await refresh() } catch { issue = error.localizedDescription } }
@@ -223,7 +221,7 @@ private struct AcceptRosterView: View {
                 if busy { ProgressView() }
                 if let issue { Text(issue).foregroundStyle(.red) }
             }
-        }.padding().navigationTitle("FIFOKIT roster invite")
+        }.padding().fifokitScreenTitle("FIFOKIT roster invite")
     }
 }
 
@@ -260,7 +258,7 @@ private struct ReceivedRostersView: View {
                     }
                 }.refreshable { await refresh() }
             }
-        }.task(id: services.user?.uid) { await refresh() }.navigationTitle("Shared rosters")
+        }.task(id: services.user?.uid) { await refresh() }.fifokitScreenTitle("Shared rosters")
     }
 }
 
@@ -333,7 +331,7 @@ struct RosterProView: View {
                     }
                     if let issue { Text(issue) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding()
-            }.navigationTitle("FIFOKIT Pro").navigationBarTitleDisplayMode(.inline)
+            }.fifokitScreenTitle("FIFOKIT Pro").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button(settings ? "Back" : "Close") { close() } }
         }
         .manageSubscriptionsSheet(isPresented: $manage)

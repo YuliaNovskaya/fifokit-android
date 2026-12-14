@@ -15,7 +15,7 @@ struct ReceivedCalendar: View {
                 NavigationLink("Together") { TogetherCalendar(own: own, partner: partner) }
                     .buttonStyle(.bordered)
             }.padding()
-        }.navigationTitle("Shared roster")
+        }.fifokitScreenTitle("Shared roster")
     }
 }
 
@@ -41,14 +41,35 @@ private struct SharedMonthGrid: View {
                     let otherWorks = !(theirs ?? "").isEmpty && theirs != "OFF"
                     let code = partner == nil ? shift :
                         mine ? (otherWorks ? "Both work" : "Me") : (otherWorks ? "Partner" : "Both off")
-                    let color: Color = partner != nil && !mine && !otherWorks ? .mint.opacity(0.34) :
-                        mine ? .orange.opacity(0.48) : .gray.opacity(0.24)
-                    VStack(spacing: 1) {
-                        Text(String(index - leading + 1)).font(.caption.bold())
+                    let color: Color = if partner != nil {
+                        !mine && !otherWorks ? FifokitPalette.off :
+                            mine ? FifokitPalette.work.opacity(0.48) : .gray.opacity(0.24)
+                    } else {
+                        switch shift {
+                        case "WORK": FifokitPalette.work
+                        case "DAY": FifokitPalette.day
+                        case "NIGHT": FifokitPalette.night
+                        case "OFF": FifokitPalette.off
+                        default: Color.clear
+                        }
+                    }
+                    let foreground: Color = partner != nil ?
+                        (!mine && !otherWorks ? FifokitPalette.ink : .primary) :
+                        shift.isEmpty ? .primary : shift == "NIGHT" ? .white : FifokitPalette.ink
+                    let holiday = roster.holiday(iso: iso) || partner?.holiday(iso: iso) == true
+                    VStack(spacing: 0) {
+                        HStack(spacing: 2) {
+                            Text(String(index - leading + 1)).font(.caption.bold())
+                            if holiday { Text("PH").font(.system(size: 8, weight: .bold)) }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .foregroundStyle(holiday ? FifokitPalette.ink : foreground)
+                        .background(holiday ? FifokitPalette.holiday : color)
                         Text(code).font(.system(size: 8)).lineLimit(1).minimumScaleFactor(0.6)
-                        if roster.holiday(iso: iso) || partner?.holiday(iso: iso) == true { Text("PH").font(.system(size: 8)) }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .foregroundStyle(foreground).background(color)
                     }.frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit)
-                        .background(color, in: RoundedRectangle(cornerRadius: 5))
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
                 }
             }
         }
@@ -121,6 +142,6 @@ private struct TogetherCalendar: View {
                     SharedMonthGrid(month: month, roster: own, partner: mineOnly ? nil : partner)
                 }.padding()
             } else { Text("Create your own roster to compare it with " + partner.name + ".").padding() }
-        }.navigationTitle("Together")
+        }.fifokitScreenTitle("Together")
     }
 }

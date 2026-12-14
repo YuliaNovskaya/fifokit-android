@@ -26,20 +26,21 @@ internal object IosCalendarColors {
     val work = FifoOrange
     val day = Color(0xFF23AD23)
     val night = Color(0xFF3949AB)
-    val holiday = Color(0xFFC4B5FD)
+    val off = Color(0xFFC4B5FD)
+    val holiday = Color(0xFFF48FB1)
 
     @Composable
     fun background(type: PeriodType?): Color = when (type) {
         PeriodType.WORK -> work
         PeriodType.DAY -> day
         PeriodType.NIGHT -> night
-        PeriodType.OFF -> MaterialTheme.colorScheme.surfaceContainerHigh
+        PeriodType.OFF -> off
         null -> MaterialTheme.colorScheme.surface
     }
 
     @Composable
     fun foreground(type: PeriodType?): Color = when (type) {
-        PeriodType.WORK, PeriodType.DAY -> Color(0xFF111111)
+        PeriodType.WORK, PeriodType.DAY, PeriodType.OFF -> Color(0xFF111111)
         PeriodType.NIGHT -> Color.White
         else -> MaterialTheme.colorScheme.onSurface
     }
@@ -181,17 +182,16 @@ internal fun IosCalendarLegend(schedule: RosterSchedule) {
         else setOf(PeriodType.WORK, PeriodType.OFF)
     val labels = buildList {
         for (type in listOf(PeriodType.DAY, PeriodType.NIGHT, PeriodType.WORK, PeriodType.OFF)) {
-            if (type in types) add(type.name to IosCalendarColors.background(type))
+            if (type in types) add(Triple(type.name, IosCalendarColors.background(type), IosCalendarColors.foreground(type)))
         }
-        add("PH" to IosCalendarColors.holiday)
+        add(Triple("PH", IosCalendarColors.holiday, Color(0xFF111111)))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            for ((label, color) in labels) {
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.fillMaxWidth().height(5.dp).background(color, RoundedCornerShape(2.dp)))
-                    Text(label, style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((label, background, foreground) in labels) {
+                Surface(shape = MaterialTheme.shapes.small, color = background, contentColor = foreground) {
+                    Text(label, Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall)
                 }
             }
         }

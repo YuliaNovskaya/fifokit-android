@@ -91,6 +91,11 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
                         } else IosRosterCalendar(
                             roster, rosters, regions, month, currentToday,
                             yearView = yearView, onMonth = { month = it },
+                            onStep = { step ->
+                                // Read the live state, including across rapid consecutive gestures.
+                                month = if (yearView) CalendarMonth(month.year + step, month.month)
+                                    else if (step < 0) month.previous() else month.next()
+                            },
                             onMonthView = { yearView = false },
                             onYearView = {
                                 if (navigation.pro) yearView = true
@@ -119,6 +124,7 @@ private fun IosRosterCalendar(
     today: RosterStartDate,
     yearView: Boolean,
     onMonth: (CalendarMonth) -> Unit,
+    onStep: (Int) -> Unit,
     onMonthView: () -> Unit,
     onYearView: () -> Unit,
     onSelect: (IosRosterSnapshot) -> Unit,
@@ -137,15 +143,9 @@ private fun IosRosterCalendar(
             regions.mapNotNull { it.holidayOn(month.year, month.month, day)?.name }.distinct()
         }
     }
-    fun previous() {
-        onMonth(if (yearView) CalendarMonth(month.year - 1, month.month) else month.previous())
-    }
-    fun next() {
-        onMonth(if (yearView) CalendarMonth(month.year + 1, month.month) else month.next())
-    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Roster Calendar", style = MaterialTheme.typography.headlineMedium)
+        Text("Roster Calendar", style = MaterialTheme.typography.titleLarge)
         Box {
             OutlinedButton(onClick = { showMenu = true }, modifier = Modifier.fillMaxWidth()) {
                 Text("Roster: " + roster.name)
@@ -164,13 +164,13 @@ private fun IosRosterCalendar(
             else OutlinedButton(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year · PRO") }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = ::previous, modifier = Modifier.size(48.dp).semantics {
+            TextButton(onClick = { onStep(-1) }, modifier = Modifier.size(48.dp).semantics {
                 contentDescription = if (yearView) "Previous year" else "Previous month"
             }) { Text("<", style = MaterialTheme.typography.titleLarge) }
             Text(if (yearView) month.year.toString() else iosMonthNames[month.month - 1] + " " + month.year,
                 modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            TextButton(onClick = ::next, modifier = Modifier.size(48.dp).semantics {
+            TextButton(onClick = { onStep(1) }, modifier = Modifier.size(48.dp).semantics {
                 contentDescription = if (yearView) "Next year" else "Next month"
             }) { Text(">", style = MaterialTheme.typography.titleLarge) }
         }
@@ -198,7 +198,7 @@ private fun IosRosterCalendar(
             Text("Holiday dates not available for " + missing.joinToString { it.name } + " " + month.year,
                 color = MaterialTheme.colorScheme.error)
         }
-        Box(Modifier.fillMaxWidth().iosCalendarSwipe(onPrevious = ::previous, onNext = ::next)) {
+        Box(Modifier.fillMaxWidth().iosCalendarSwipe(onStep = onStep)) {
             if (yearView) IosRosterYearGrid(month.year, start, schedule, today, regions)
             else IosRosterMonthGrid(month, start, schedule, today, regions,
                 selectedDay = selectedDay, onDaySelected = { selectedDay = it })
