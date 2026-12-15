@@ -145,34 +145,37 @@ private fun IosRosterCalendar(
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Roster Calendar", style = MaterialTheme.typography.titleLarge)
-        Box {
-            OutlinedButton(onClick = { showMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Roster: " + roster.name)
-            }
-            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                for (saved in rosters) {
-                    DropdownMenuItem(text = { Text(saved.name) }, onClick = { showMenu = false; onSelect(saved) })
+        Text("Roster Calendar", modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box {
+                OutlinedButton(onClick = { showMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Roster: " + roster.name)
                 }
-                DropdownMenuItem(text = { Text("+ New roster") }, onClick = { showMenu = false; onNew() })
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    for (saved in rosters) {
+                        DropdownMenuItem(text = { Text(saved.name) }, onClick = { showMenu = false; onSelect(saved) })
+                    }
+                    DropdownMenuItem(text = { Text("+ New roster") }, onClick = { showMenu = false; onNew() })
+                }
             }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!yearView) Button(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month") }
-            else OutlinedButton(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month") }
-            if (yearView) Button(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year") }
-            else OutlinedButton(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year · PRO") }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onStep(-1) }, modifier = Modifier.size(48.dp).semantics {
-                contentDescription = if (yearView) "Previous year" else "Previous month"
-            }) { Text("<", style = MaterialTheme.typography.titleLarge) }
-            Text(if (yearView) month.year.toString() else iosMonthNames[month.month - 1] + " " + month.year,
-                modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            TextButton(onClick = { onStep(1) }, modifier = Modifier.size(48.dp).semantics {
-                contentDescription = if (yearView) "Next year" else "Next month"
-            }) { Text(">", style = MaterialTheme.typography.titleLarge) }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!yearView) Button(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month") }
+                else OutlinedButton(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month") }
+                if (yearView) Button(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year") }
+                else OutlinedButton(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year · PRO") }
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onStep(-1) }, modifier = Modifier.size(48.dp).semantics {
+                    contentDescription = if (yearView) "Previous year" else "Previous month"
+                }) { Text("<", style = MaterialTheme.typography.titleLarge) }
+                Text(if (yearView) month.year.toString() else iosMonthNames[month.month - 1] + " " + month.year,
+                    modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                TextButton(onClick = { onStep(1) }, modifier = Modifier.size(48.dp).semantics {
+                    contentDescription = if (yearView) "Next year" else "Next month"
+                }) { Text(">", style = MaterialTheme.typography.titleLarge) }
+            }
         }
         Text(when {
             schedule.shutdown -> "Shutdown · ${schedule.periods.size} periods · ends ${end?.toIsoString()}"
@@ -188,10 +191,16 @@ private fun IosRosterCalendar(
                 status != null -> "Today: ${status.period.type.name} · day ${status.dayInPeriod} of ${status.period.days}"
                 else -> "Shutdown ended " + end?.toIsoString().orEmpty()
             }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = {
+            OutlinedButton(onClick = {
                 selectedDay = null
                 onMonth(CalendarMonth(today.year, today.month))
-            }) { Text("Today") }
+            }, modifier = Modifier.padding(start = 8.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+            ) { Text("Today", fontWeight = FontWeight.SemiBold) }
         }
         val missing = regions.filterNot { it.hasCoverageFor(month.year) }
         if (missing.isNotEmpty()) {
