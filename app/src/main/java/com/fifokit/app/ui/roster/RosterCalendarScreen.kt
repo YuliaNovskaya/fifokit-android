@@ -53,6 +53,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.logEvent
 import com.fifokit.app.domain.roster.PublicHolidayProvider
+import com.fifokit.app.domain.roster.RosterScheduleCalculator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -1165,19 +1166,19 @@ private fun RosterTodaySummary(
     val today = LocalDate.now()
     val shutdownEndDate = viewModel.endDate
 
-    if (
-        viewModel.isShutdownRoster &&
-        today.isBefore(viewModel.startDate)
-    ) {
+    if (today.isBefore(viewModel.startDate)) {
         Surface(
             modifier = modifier,
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceVariant
         ) {
             Text(
-                text =
-                    "Shutdown starts " +
-                            viewModel.startDate,
+                text = if (viewModel.isShutdownRoster) {
+                    "Shutdown starts ${viewModel.startDate}"
+                } else {
+                    val days = ChronoUnit.DAYS.between(today, viewModel.startDate)
+                    "Roster starts in $days ${if (days == 1L) "day" else "days"}"
+                },
                 modifier = Modifier.padding(
                 horizontal = 16.dp,
                 vertical = 10.dp
@@ -1212,53 +1213,47 @@ private fun RosterTodaySummary(
         return
     }
 
-    val todayIsWork =
-        viewModel.isTodayWorkDay()
-
-    val nextChangeDate =
-        viewModel.nextRosterChangeDate()
-
-    val daysRemaining =
-        viewModel.daysUntilRosterChange()
-
-    val formatter =
-        DateTimeFormatter.ofPattern(
-            "EEE, d MMM",
-            Locale.getDefault()
+    val segments = if (viewModel.isCustomRoster) {
+        viewModel.scheduleSegments
+    } else {
+        RosterScheduleCalculator.legacyRepeatingSequence(
+            workDays = viewModel.selectedPattern.workDays,
+            offDays = viewModel.selectedPattern.offDays
         )
+    }
 
-    val nextLine =
-        if (
-            viewModel.isShutdownRoster &&
-            shutdownEndDate != null &&
-            nextChangeDate.isAfter(
-                shutdownEndDate
-            )
+    val status = RosterScheduleCalculator.statusOn(
+        date = today,
+        startDate = viewModel.startDate,
+        segments = segments,
+        repeat = !viewModel.isShutdownRoster
+    )
+
+    val todayText = status?.let {
+        "Today: ${it.segment.type.name} · day ${it.dayInSegment} of ${it.segment.days}"
+    } ?: "Roster inactive"
+
+    // A repeating sequence with no change between work and off has no next transition.
+    val nextLine = if (
+        status != null &&
+        (viewModel.isShutdownRoster || segments.any { it.isWork != status.segment.isWork })
+    ) {
+        val nextChangeDate = viewModel.nextRosterChangeDate(today)
+        val daysRemaining = ChronoUnit.DAYS.between(today, nextChangeDate)
+        val formatter = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())
+
+        if (viewModel.isShutdownRoster && shutdownEndDate != null &&
+            nextChangeDate.isAfter(shutdownEndDate)
         ) {
-            "Shutdown ends " +
-                    shutdownEndDate
-                        .format(formatter)
+            "Shutdown ends ${shutdownEndDate.format(formatter)}"
         } else {
-            val nextStatus =
-                if (todayIsWork) {
-                    "OFF"
-                } else {
-                    "WORK"
-                }
-
-            nextStatus +
-                    " starts " +
-                    nextChangeDate
-                        .format(formatter) +
-                    " · " +
-                    daysRemaining +
-                    " " +
-                    if (daysRemaining == 1L) {
-                        "day"
-                    } else {
-                        "days"
-                    }
+            val nextStatus = if (status.segment.isWork) "OFF" else "WORK"
+            "$nextStatus starts ${nextChangeDate.format(formatter)} · $daysRemaining " +
+                if (daysRemaining == 1L) "day" else "days"
         }
+    } else {
+        null
+    }
 
     Surface(
         modifier = modifier,
@@ -1272,24 +1267,17 @@ private fun RosterTodaySummary(
             )
         ) {
             Text(
-                text =
-                    "Today: " +
-                            if (todayIsWork) {
-                                "WORK"
-                            } else {
-                                "OFF"
-                            },
-                style = MaterialTheme.typography.titleMedium
-            )
-
-            Spacer(
-                modifier = Modifier.height(4.dp)
-            )
-
-            Text(
-                text = nextLine,
+                text = todayText,
                 style = MaterialTheme.typography.bodyMedium
             )
+
+            if (nextLine != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = nextLine,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
     }
 }
