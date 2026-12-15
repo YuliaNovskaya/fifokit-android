@@ -121,8 +121,6 @@ internal fun IosRosterMonthGrid(
                                                     .background(if (isToday) MaterialTheme.colorScheme.onSurface else Color.Transparent,
                                                         RoundedCornerShape(4.dp))
                                                     .padding(horizontal = 3.dp))
-                                            if (holiday) Text("PH", fontSize = 8.sp, lineHeight = 10.sp,
-                                                fontWeight = FontWeight.Bold, color = topText)
                                         }
                                     }
                                 }
