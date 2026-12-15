@@ -27,6 +27,7 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
+import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -380,14 +381,14 @@ private fun CompactCalendarLegend(
 
     Row(
         modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalAlignment = Alignment.CenterVertically
     ) {
         orderedTypes.forEach { type ->
             Text(
                 text = type.name,
-                modifier = GlanceModifier.defaultWeight().padding(horizontal = 1.dp)
-                    .background(palette.shift(type))
-                    .padding(vertical = 1.dp),
+                modifier = GlanceModifier.background(palette.shift(type))
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
                 style = TextStyle(
                     color = palette.shiftText(type),
                     fontSize = if (tight) 8.sp else 10.sp,
@@ -396,12 +397,12 @@ private fun CompactCalendarLegend(
                 ),
                 maxLines = 1
             )
+            Spacer(modifier = GlanceModifier.width(4.dp))
         }
         Text(
             text = "PH",
-            modifier = GlanceModifier.defaultWeight().padding(horizontal = 1.dp)
-                .background(palette.holiday)
-                .padding(vertical = 1.dp),
+            modifier = GlanceModifier.background(palette.holiday)
+                .padding(horizontal = 4.dp, vertical = 1.dp),
             style = TextStyle(
                 color = palette.holidayText,
                 fontSize = if (tight) 8.sp else 10.sp,
