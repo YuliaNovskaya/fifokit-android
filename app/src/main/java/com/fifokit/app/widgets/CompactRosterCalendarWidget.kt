@@ -15,6 +15,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -117,7 +118,7 @@ private fun CompactRosterCalendarContent(
     today: LocalDate,
     palette: RosterWidgetPalette
 ) {
-    // Existing installations may still have the previous 4 x 2 widget size.
+    // Use the compact layout at the default 4 x 2 widget size.
     val tight = LocalSize.current.height < 160.dp
     val openIntent =
         Intent(
@@ -286,7 +287,7 @@ private fun CompactCalendarRows(
             Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
                 week.forEach { day ->
                     val cellModifier = GlanceModifier.defaultWeight().fillMaxHeight()
-                        .padding(if (tight) 0.dp else 1.dp)
+                        .padding(horizontal = 1.dp, vertical = if (tight) 0.5.dp else 1.dp)
                     if (day == null) {
                         Spacer(modifier = cellModifier)
                     } else {
@@ -311,11 +312,14 @@ private fun CompactCalendarDay(
     val todayInset = if (day.isToday) 1.dp else 0.dp
 
     Box(
-        modifier = if (day.isToday) modifier.background(palette.foreground) else modifier,
+        modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
         Box(
-            modifier = GlanceModifier.fillMaxSize().padding(todayInset),
+            modifier = GlanceModifier.fillMaxSize()
+                .cornerRadius(if (tight) 3.dp else 4.dp)
+                .then(if (day.isToday) GlanceModifier.background(palette.foreground) else GlanceModifier)
+                .padding(todayInset),
             contentAlignment = Alignment.Center
         ) {
             // Keep the PH colour on top and the roster shift on the bottom.
