@@ -24,6 +24,11 @@ import androidx.compose.ui.unit.dp
 import com.fifokit.app.ui.theme.FifoDayShift
 import com.fifokit.app.ui.theme.FifoNightShift
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.LocalContentColor
+import com.fifokit.app.ui.theme.FifoOrange
+import com.fifokit.app.ui.theme.FifoBackground
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -976,6 +981,37 @@ private fun CalendarGrid(
     }
 }
 
+// The dark calendar used Material's original container colours before Appearance was added.
+private val originalDarkCalendarColors = darkColorScheme()
+
+private data class RosterCalendarPalette(
+    val light: Boolean,
+    val work: Color,
+    val off: Color,
+    val workLegendText: Color,
+    val holiday: Color,
+    val holidayText: Color,
+    val todayOutline: Color,
+    val startOutline: Color
+)
+
+@Composable
+private fun rosterCalendarPalette(): RosterCalendarPalette {
+    val scheme = MaterialTheme.colorScheme
+    val light = scheme.background.luminance() >= 0.5f
+
+    return RosterCalendarPalette(
+        light = light,
+        work = if (light) FifoOrange else originalDarkCalendarColors.primaryContainer,
+        off = if (light) Color(0xFFC4B5FD) else originalDarkCalendarColors.surfaceContainerHigh,
+        workLegendText = if (light) FifoBackground else originalDarkCalendarColors.onPrimaryContainer,
+        holiday = originalDarkCalendarColors.tertiaryContainer,
+        holidayText = originalDarkCalendarColors.onTertiaryContainer,
+        todayOutline = if (light) scheme.onSurface else scheme.primary,
+        startOutline = if (light) scheme.outline else originalDarkCalendarColors.outline
+    )
+}
+
 @Composable
 private fun CalendarDay(
     date: LocalDate,
@@ -988,6 +1024,7 @@ private fun CalendarDay(
     onClick: () -> Unit
 ) {
     val isToday = date == LocalDate.now()
+    val calendarPalette = rosterCalendarPalette()
     val workOffColor =
         when {
             !showRosterStatus ->
@@ -998,11 +1035,9 @@ private fun CalendarDay(
 
             isWorkDay && rosterStatusLabel == "DAY" -> FifoDayShift
             isWorkDay && rosterStatusLabel == "NIGHT" -> FifoNightShift
-            isWorkDay ->
-                MaterialTheme.colorScheme.primaryContainer
+            isWorkDay -> calendarPalette.work
 
-            else ->
-                MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> calendarPalette.off
         }
     Surface(
         modifier = Modifier
@@ -1019,12 +1054,12 @@ private fun CalendarDay(
         border = when {
             isToday -> BorderStroke(
                 width = 3.dp,
-                color = MaterialTheme.colorScheme.primary
+                color = calendarPalette.todayOutline
             )
 
             isStartDate -> BorderStroke(
                 width = 1.dp,
-                color = MaterialTheme.colorScheme.outline
+                color = calendarPalette.startOutline
             )
 
             else -> null
@@ -1054,8 +1089,7 @@ private fun CalendarDay(
                             .fillMaxHeight(0.5f)
                             .align(Alignment.TopCenter)
                             .background(
-                                MaterialTheme.colorScheme
-                                    .tertiaryContainer
+                                calendarPalette.holiday
                             )
                     )
                 }
@@ -1083,7 +1117,10 @@ private fun CalendarDay(
                                     MaterialTheme.typography
                                         .titleSmall,
                                 fontWeight =
-                                    FontWeight.Medium
+                                    FontWeight.Medium,
+                                color = if (calendarPalette.light && isPublicHoliday) {
+                                    calendarPalette.holidayText
+                                } else LocalContentColor.current
                             )
 
                             if (isPublicHoliday) {
@@ -1093,7 +1130,10 @@ private fun CalendarDay(
                                         MaterialTheme.typography
                                             .labelSmall,
                                     fontWeight =
-                                        FontWeight.Bold
+                                        FontWeight.Bold,
+                                    color = if (calendarPalette.light) {
+                                        calendarPalette.holidayText
+                                    } else LocalContentColor.current
                                 )
                             }
                         }
@@ -1134,13 +1174,14 @@ private fun CalendarDay(
 
 @Composable
 private fun CalendarLegend(shiftTypes: Set<String>) {
+    val calendarPalette = rosterCalendarPalette()
     val labels = buildList {
         if ("DAY" in shiftTypes) add(Triple("DAY", FifoDayShift, Color.Black))
         if ("NIGHT" in shiftTypes) add(Triple("NIGHT", FifoNightShift, Color.White))
         if ("WORK" in shiftTypes || none { it.first == "DAY" || it.first == "NIGHT" })
-            add(Triple("WORK", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer))
-        add(Triple("OFF", MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface))
-        add(Triple("PH", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer))
+            add(Triple("WORK", calendarPalette.work, calendarPalette.workLegendText))
+        add(Triple("OFF", calendarPalette.off, MaterialTheme.colorScheme.onSurface))
+        add(Triple("PH", calendarPalette.holiday, calendarPalette.holidayText))
     }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1495,6 +1536,7 @@ private fun MiniCalendarDay(
     shiftType: String?
 ) {
     val isToday = date == LocalDate.now()
+    val calendarPalette = rosterCalendarPalette()
 
     val workOffColor =
         when {
@@ -1503,11 +1545,9 @@ private fun MiniCalendarDay(
 
             isWorkDay && shiftType == "DAY" -> FifoDayShift
             isWorkDay && shiftType == "NIGHT" -> FifoNightShift
-            isWorkDay ->
-                MaterialTheme.colorScheme.primaryContainer
+            isWorkDay -> calendarPalette.work
 
-            else ->
-                MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> calendarPalette.off
         }
 
     Surface(
@@ -1524,12 +1564,12 @@ private fun MiniCalendarDay(
         border = when {
             isToday -> BorderStroke(
                 2.dp,
-                MaterialTheme.colorScheme.primary
+                calendarPalette.todayOutline
             )
 
             isStartDate -> BorderStroke(
                 1.dp,
-                MaterialTheme.colorScheme.outline
+                calendarPalette.startOutline
             )
 
             else -> null
@@ -1546,14 +1586,20 @@ private fun MiniCalendarDay(
                         .fillMaxHeight(0.5f)
                         .align(Alignment.TopCenter)
                         .background(
-                            MaterialTheme.colorScheme.tertiaryContainer
+                            calendarPalette.holiday
                         )
                 )
             }
 
             Text(
                 text = date.dayOfMonth.toString(),
-                style = MaterialTheme.typography.labelSmall
+                style = MaterialTheme.typography.labelSmall,
+                color = if (calendarPalette.light && isPublicHoliday) {
+                    calendarPalette.holidayText
+                } else LocalContentColor.current,
+                modifier = if (calendarPalette.light && isPublicHoliday) {
+                    Modifier.background(calendarPalette.holiday, MaterialTheme.shapes.extraSmall)
+                } else Modifier
             )
         }
     }
