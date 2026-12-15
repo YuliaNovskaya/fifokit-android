@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.fifokit.shared.ui.FifoOrange
 import com.fifokit.shared.finance.IosAnnualEarningsScreen
 import com.fifokit.shared.finance.IosPayCalculatorScreen
 import com.fifokit.shared.finance.IosFinanceStore
@@ -187,7 +188,11 @@ internal fun IosAppShell(
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 Column(
                                     Modifier.size(56.dp).clip(CircleShape)
-                                        .background(if (selected) colors.primaryContainer else Color.Transparent)
+                                        .background(when {
+                                            item == IosTab.CALENDAR -> FifoOrange
+                                            selected -> colors.primaryContainer
+                                            else -> Color.Transparent
+                                        })
                                         .then(if (selected) Modifier.border(1.dp, colors.primary, CircleShape) else Modifier)
                                         .selectable(
                                             selected = selected,
@@ -214,14 +219,14 @@ internal fun IosAppShell(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    CompositionLocalProvider(LocalContentColor provides colors.primary.copy(alpha = alpha)) {
+                                    CompositionLocalProvider(LocalContentColor provides Color.Black.copy(alpha = alpha)) {
                                         if (item == IosTab.EDIT) Icon(editIcon, contentDescription = null, modifier = Modifier.size(22.dp))
                                         else RosterNavIcon(item)
                                     }
                                     if (item != IosTab.CALENDAR) {
                                         Spacer(Modifier.height(2.dp))
                                         Text(item.label, maxLines = 1, fontSize = 11.sp, lineHeight = 13.sp,
-                                            color = (if (selected) colors.primary else colors.onSurfaceVariant).copy(alpha = alpha),
+                                            color = colors.primary.copy(alpha = alpha),
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                     }
                                 }
