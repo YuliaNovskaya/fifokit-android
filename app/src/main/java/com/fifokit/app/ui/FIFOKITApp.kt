@@ -29,6 +29,7 @@ import com.fifokit.app.domain.pro.ProFeature
 import com.fifokit.app.domain.sharing.SharedRoster
 import com.fifokit.app.ui.auth.AccountScreen
 import com.fifokit.app.ui.auth.AuthViewModel
+import com.fifokit.app.ui.finance.AnnualEarningsScreen
 import com.fifokit.app.ui.finance.FinancialGoalScreen
 import com.fifokit.app.ui.finance.PayCalculatorScreen
 import com.fifokit.app.ui.export.RosterExportScreen
@@ -96,6 +97,7 @@ fun FIFOKITApp(
         mutableStateOf(false)
     }
     var showPayCalculator by remember { mutableStateOf(false) }
+    var showAnnualEarnings by remember { mutableStateOf(false) }
     var showFinancialGoal by remember { mutableStateOf(false) }
     var showPro by remember(initialShowPro) {
         mutableStateOf(initialShowPro)
@@ -130,6 +132,7 @@ fun FIFOKITApp(
         showPro = false
         showAccount = false
         showFinancialGoal = false
+        showAnnualEarnings = false
         showPayCalculator = false
         showSettings = false
         showRosterActionsSheet = false
@@ -152,6 +155,7 @@ fun FIFOKITApp(
                 showPro = false
                 showAccount = false
                 showFinancialGoal = false
+                showAnnualEarnings = false
                         showPayCalculator = false
                 showSettings = false
                 screenOverride = null
@@ -167,6 +171,7 @@ fun FIFOKITApp(
                 showPro = false
                 showAccount = false
                 showFinancialGoal = false
+                showAnnualEarnings = false
                         showPayCalculator = false
                 showSettings = false
                 screenOverride = true
@@ -182,6 +187,7 @@ fun FIFOKITApp(
                 showPro = false
                 showAccount = false
                 showFinancialGoal = false
+                showAnnualEarnings = false
                         showPayCalculator = false
                 showSettings = false
                 showAcceptInvite =
@@ -207,6 +213,7 @@ fun FIFOKITApp(
             showPro ||
             showAccount ||
             showFinancialGoal ||
+            showAnnualEarnings ||
             showPayCalculator ||
             showSettings
     ) {
@@ -242,6 +249,11 @@ fun FIFOKITApp(
 
             showFinancialGoal ->
                 showFinancialGoal = false
+
+            showAnnualEarnings -> {
+                showAnnualEarnings = false
+                showToolsActionsSheet = true
+            }
 
             showPayCalculator ->
                 showPayCalculator = false
@@ -297,6 +309,18 @@ fun FIFOKITApp(
             onPayCalculator = {
                 clearOpenScreens()
                 showPayCalculator = true
+                screenOverride = true
+            },
+            onAnnualEarnings = {
+                clearOpenScreens()
+                if (ProAccess.canUse(ProFeature.DETAILED_ANNUAL_EARNINGS)) {
+                    showAnnualEarnings = true
+                } else {
+                    analytics.logEvent(AnalyticsEvents.PRO_FEATURE_LOCKED) {
+                        param(AnalyticsParams.FEATURE, "annual_earnings")
+                    }
+                    showPro = true
+                }
                 screenOverride = true
             },
             onFinancialGoal = {
@@ -525,6 +549,19 @@ fun FIFOKITApp(
 
                         showFinancialGoal = false
                         showPro = true
+                    }
+                )
+            } else if (showAnnualEarnings) {
+                AnnualEarningsScreen(
+                    selectedPattern = rosterSetupViewModel.selectedPattern,
+                    isCustomRoster = rosterSetupViewModel.isCustomRoster,
+                    isShutdownRoster = rosterSetupViewModel.isShutdownRoster,
+                    scheduleSegments = rosterSetupViewModel.scheduleSegments,
+                    rosterStartDate = rosterSetupViewModel.startDate,
+                    selectedStates = rosterSetupViewModel.selectedStates,
+                    onBack = {
+                        showAnnualEarnings = false
+                        showToolsActionsSheet = true
                     }
                 )
             } else if (showPayCalculator) {
