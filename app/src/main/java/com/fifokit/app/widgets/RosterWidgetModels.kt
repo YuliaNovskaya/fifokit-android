@@ -50,8 +50,13 @@ data class WidgetCalendarDay(
     val isWorkDay: Boolean,
     val isToday: Boolean,
     val isPublicHoliday: Boolean,
-    val shiftType: RosterSegmentType? = null
-)
+    val shiftType: RosterSegmentType? = null,
+    val isRosterActive: Boolean = true
+) {
+    val displayShift: RosterSegmentType?
+        get() = if (!isRosterActive) null else shiftType
+            ?: if (isWorkDay) RosterSegmentType.WORK else RosterSegmentType.OFF
+}
 
 class RosterWidgetDataSource(
     context: Context
@@ -336,8 +341,9 @@ object CompactRosterCalendarCalculator {
             val date =
                 month.atDay(day)
 
-            val status = if ((roster.isCustomRoster || roster.isShutdownRoster) &&
-                roster.scheduleSegments.isNotEmpty()) {
+            val hasSequence = (roster.isCustomRoster || roster.isShutdownRoster) &&
+                roster.scheduleSegments.isNotEmpty()
+            val status = if (hasSequence) {
                 RosterScheduleCalculator.statusOn(
                     date = date,
                     startDate = roster.startDate,
@@ -350,6 +356,12 @@ object CompactRosterCalendarCalculator {
                 WidgetCalendarDay(
                     date = date,
                     shiftType = status?.segment?.type,
+                    isRosterActive = if (hasSequence) {
+                        status != null
+                    } else {
+                        !date.isBefore(roster.startDate) &&
+                            (!roster.isShutdownRoster || roster.endDate?.let { !date.isAfter(it) } == true)
+                    },
                     isWorkDay =
                         if (
                             (roster.isCustomRoster || roster.isShutdownRoster) &&

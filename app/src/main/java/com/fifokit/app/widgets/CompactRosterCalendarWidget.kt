@@ -6,33 +6,34 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.padding
-import androidx.glance.layout.width
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.fifokit.app.MainActivity
 import com.fifokit.app.data.RosterPreferences
 import kotlinx.coroutines.flow.first
 import com.fifokit.app.domain.roster.RosterSegmentType
-import com.fifokit.app.ui.theme.FifoDayShift
-import com.fifokit.app.ui.theme.FifoNightShift
 import com.fifokit.app.domain.pro.ProEntitlementManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,6 +44,8 @@ import java.util.Locale
 
 class CompactRosterCalendarWidget :
     GlanceAppWidget() {
+
+    override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(
         context: Context,
@@ -105,25 +108,6 @@ class CompactRosterCalendarWidget :
     }
 }
 
-private val compactOrange =
-    ColorProvider(
-        Color(0xFFF5A623)
-    )
-
-private val compactDay = ColorProvider(FifoDayShift)
-private val compactNight = ColorProvider(FifoNightShift)
-private val compactHoliday = ColorProvider(Color(0xFFF5CB66))
-
-private val compactWhite =
-    ColorProvider(
-        Color(0xFFFFFFFF)
-    )
-
-private val compactDark =
-    ColorProvider(
-        Color(0xFF111111)
-    )
-
 @Composable
 private fun CompactRosterCalendarContent(
     context: Context,
@@ -133,6 +117,8 @@ private fun CompactRosterCalendarContent(
     today: LocalDate,
     palette: RosterWidgetPalette
 ) {
+    // Existing installations may still have the previous 4 x 2 widget size.
+    val tight = LocalSize.current.height < 160.dp
     val openIntent =
         Intent(
             context,
@@ -168,7 +154,7 @@ private fun CompactRosterCalendarContent(
             .clickable(
                 openAction
             )
-            .padding(8.dp)
+            .padding(if (tight) 4.dp else 8.dp)
     ) {
         when {
             !isPro -> {
@@ -236,81 +222,53 @@ private fun CompactRosterCalendarContent(
                                 month.year,
                     style = TextStyle(
                         color = palette.foreground,
-                        fontSize = 15.sp,
+                        fontSize = if (tight) 12.sp else 15.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     maxLines = 1
                 )
 
-                Text(
-                    text = roster.name,
-                    style = TextStyle(
-                        color = palette.secondary,
-                        fontSize = 11.sp
-                    ),
-                    maxLines = 1
-                )
+                if (!tight) {
+                    Text(
+                        text = roster.name,
+                        style = TextStyle(color = palette.secondary, fontSize = 11.sp),
+                        maxLines = 1
+                    )
+                }
 
-                WeekdayRow(palette)
+                WeekdayRow(palette, tight)
 
                 CompactCalendarRows(
+                    days = CompactRosterCalendarCalculator.monthCells(
+                        month = month,
+                        roster = roster,
+                        today = today
+                    ),
+                    modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
                     palette = palette,
-                    days =
-                        CompactRosterCalendarCalculator
-                            .monthCells(
-                                month = month,
-                                roster =
-                                    roster,
-                                today = today
-                            )
+                    tight = tight
                 )
 
-                Text(
-                    text =
-                        "Green DAY · Blue NIGHT · Orange WORK · PH Holiday",
-                    style = TextStyle(
-                        color =
-                            palette.secondary,
-                        fontSize = 10.sp
-                    ),
-                    maxLines = 1
-                )
+                CompactCalendarLegend(roster, palette, tight)
             }
         }
     }
 }
 
 @Composable
-private fun WeekdayRow(palette: RosterWidgetPalette) {
-    Row(
-        modifier =
-            GlanceModifier
-                .fillMaxWidth()
-    ) {
-        listOf(
-            "M",
-            "T",
-            "W",
-            "T",
-            "F",
-            "S",
-            "S"
-        ).forEach { day ->
+private fun WeekdayRow(palette: RosterWidgetPalette, tight: Boolean) {
+    Row(modifier = GlanceModifier.fillMaxWidth()) {
+        listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
             Text(
                 text = day,
-                modifier =
-                    GlanceModifier
-                        .width(30.dp)
-                        .padding(1.dp),
+                modifier = GlanceModifier.defaultWeight().padding(1.dp),
                 style = TextStyle(
-                    color =
-                        palette.secondary,
-                    fontSize = 10.sp,
-                    fontWeight =
-                        FontWeight.Bold,
-                    textAlign =
-                        TextAlign.Center
-                )
+                    color = palette.secondary,
+                    fontSize = if (tight) 8.sp else 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                ),
+                maxLines = 1
             )
         }
     }
@@ -318,98 +276,135 @@ private fun WeekdayRow(palette: RosterWidgetPalette) {
 
 @Composable
 private fun CompactCalendarRows(
+    days: List<WidgetCalendarDay?>,
+    modifier: GlanceModifier,
     palette: RosterWidgetPalette,
-    days: List<
-            WidgetCalendarDay?
-            >
+    tight: Boolean
 ) {
-    Column(
-        modifier =
-            GlanceModifier
-                .fillMaxWidth()
-    ) {
-        days
-            .chunked(7)
-            .forEach { week ->
-                Row(
-                    modifier =
-                        GlanceModifier
-                            .fillMaxWidth()
-                ) {
-                    week.forEach { day ->
-                        if (
-                            day == null
-                        ) {
-                            Text(
-                                text = "",
-                                modifier =
-                                    GlanceModifier
-                                        .width(
-                                            30.dp
-                                        )
-                                        .padding(
-                                            2.dp
-                                        )
-                            )
-                        } else {
-                            val background = when {
-                                !day.isWorkDay -> palette.surface
-                                day.shiftType == RosterSegmentType.DAY -> compactDay
-                                day.shiftType == RosterSegmentType.NIGHT -> compactNight
-                                else -> compactOrange
-                            }
-                            val foreground = when {
-                                day.shiftType == RosterSegmentType.NIGHT && day.isWorkDay -> compactWhite
-                                day.isWorkDay -> compactDark
-                                else -> palette.foreground
-                            }
-                            val dayLabel = if (day.isToday) "[${day.date.dayOfMonth}]"
-                                else day.date.dayOfMonth.toString()
-                            if (day.isPublicHoliday) {
-                                // Two stacked halves retain shift identity and distinguish PH.
-                                Column(
-                                    modifier = GlanceModifier.width(30.dp).padding(2.dp)
-                                ) {
-                                    Text(
-                                        text = dayLabel,
-                                        modifier = GlanceModifier.fillMaxWidth()
-                                            .background(background).padding(vertical = 1.dp),
-                                        style = TextStyle(
-                                            color = foreground, fontSize = 10.sp,
-                                            fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
-                                            textAlign = TextAlign.Center
-                                        ),
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        text = "PH",
-                                        modifier = GlanceModifier.fillMaxWidth()
-                                            .background(compactHoliday).padding(vertical = 1.dp),
-                                        style = TextStyle(
-                                            color = compactDark, fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
-                                        ),
-                                        maxLines = 1
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = dayLabel,
-                                    modifier = GlanceModifier.width(30.dp)
-                                        .padding(2.dp).background(background)
-                                        .padding(vertical = 3.dp),
-                                    style = TextStyle(
-                                        color = if (day.isToday && !day.isWorkDay) palette.accent else foreground,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
-                                        textAlign = TextAlign.Center
-                                    ),
-                                    maxLines = 1
-                                )
-                            }
-                        }
+    Column(modifier = modifier) {
+        days.chunked(7).forEach { week ->
+            Row(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
+                week.forEach { day ->
+                    val cellModifier = GlanceModifier.defaultWeight().fillMaxHeight()
+                        .padding(if (tight) 0.dp else 1.dp)
+                    if (day == null) {
+                        Spacer(modifier = cellModifier)
+                    } else {
+                        CompactCalendarDay(day, cellModifier, palette, tight)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CompactCalendarDay(
+    day: WidgetCalendarDay,
+    modifier: GlanceModifier,
+    palette: RosterWidgetPalette,
+    tight: Boolean
+) {
+    val shift = palette.shift(day.displayShift)
+    val shiftText = palette.shiftText(day.displayShift)
+    val top = if (day.isPublicHoliday) palette.holiday else shift
+    val todayInset = if (day.isToday) 1.dp else 0.dp
+
+    Box(
+        modifier = if (day.isToday) modifier.background(palette.foreground) else modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = GlanceModifier.fillMaxSize().padding(todayInset),
+            contentAlignment = Alignment.Center
+        ) {
+            // Keep the PH colour on top and the roster shift on the bottom.
+            Column(modifier = GlanceModifier.fillMaxSize()) {
+                Box(GlanceModifier.fillMaxWidth().defaultWeight().background(top)) {}
+                Box(GlanceModifier.fillMaxWidth().defaultWeight().background(shift)) {}
+            }
+
+            val numberBackground = when {
+                day.isToday -> palette.foreground
+                day.isPublicHoliday -> palette.holiday
+                else -> shift
+            }
+
+            val numberColor = when {
+                day.isToday -> palette.background
+                day.isPublicHoliday -> palette.holidayText
+                else -> shiftText
+            }
+
+            Text(
+                text = day.date.dayOfMonth.toString(),
+                modifier = GlanceModifier.background(numberBackground)
+                    .padding(horizontal = if (day.isToday) 2.dp else 1.dp),
+                style = TextStyle(
+                    color = numberColor,
+                    fontSize = if (tight) 8.sp else 11.sp,
+                    fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Medium,
+                    textAlign = TextAlign.Center
+                ),
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactCalendarLegend(
+    roster: WidgetRoster,
+    palette: RosterWidgetPalette,
+    tight: Boolean
+) {
+    val types = if (
+        (roster.isCustomRoster || roster.isShutdownRoster) &&
+        roster.scheduleSegments.isNotEmpty()
+    ) {
+        roster.scheduleSegments.map { it.type }.toSet()
+    } else {
+        setOf(RosterSegmentType.WORK, RosterSegmentType.OFF)
+    }
+
+    val orderedTypes = listOf(
+        RosterSegmentType.DAY,
+        RosterSegmentType.NIGHT,
+        RosterSegmentType.WORK,
+        RosterSegmentType.OFF
+    ).filter { it in types }
+
+    Row(
+        modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        orderedTypes.forEach { type ->
+            Text(
+                text = type.name,
+                modifier = GlanceModifier.defaultWeight().padding(horizontal = 1.dp)
+                    .background(palette.shift(type))
+                    .padding(vertical = 1.dp),
+                style = TextStyle(
+                    color = palette.shiftText(type),
+                    fontSize = if (tight) 8.sp else 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                ),
+                maxLines = 1
+            )
+        }
+        Text(
+            text = "PH",
+            modifier = GlanceModifier.defaultWeight().padding(horizontal = 1.dp)
+                .background(palette.holiday)
+                .padding(vertical = 1.dp),
+            style = TextStyle(
+                color = palette.holidayText,
+                fontSize = if (tight) 8.sp else 10.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            ),
+            maxLines = 1
+        )
     }
 }
