@@ -381,7 +381,7 @@ private fun CompactCalendarLegend(
 
     Row(
         modifier = GlanceModifier.fillMaxWidth().padding(top = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = Alignment.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
         orderedTypes.forEach { type ->
