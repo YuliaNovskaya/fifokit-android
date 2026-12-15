@@ -41,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.fifokit.app.ui.theme.FifoBackground
+import com.fifokit.app.ui.theme.FifoOrange
 
 @Composable
 fun FifokitBottomNavigation(
@@ -88,10 +90,8 @@ fun FifokitBottomNavigation(
                             onClick = onCalendar
                         ),
                     shape = CircleShape,
-                    color =
-                        MaterialTheme.colorScheme.primary,
-                    contentColor =
-                        MaterialTheme.colorScheme.onPrimary,
+                    color = FifoOrange,
+                    contentColor = FifoBackground,
                     tonalElevation = 6.dp
                 ) {
                     Box(
