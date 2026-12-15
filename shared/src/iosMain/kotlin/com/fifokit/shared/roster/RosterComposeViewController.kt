@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -145,43 +144,42 @@ private fun IosRosterCalendar(
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Roster Calendar", modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.titleLarge, color = Color.Black, textAlign = TextAlign.Center)
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Roster Calendar", style = MaterialTheme.typography.titleLarge)
         Box {
             OutlinedButton(onClick = { showMenu = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Roster: " + roster.name, color = Color.Black)
+                Text("Roster: " + roster.name)
             }
             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                 for (saved in rosters) {
-                    DropdownMenuItem(text = { Text(saved.name, color = Color.Black) }, onClick = { showMenu = false; onSelect(saved) })
+                    DropdownMenuItem(text = { Text(saved.name) }, onClick = { showMenu = false; onSelect(saved) })
                 }
-                DropdownMenuItem(text = { Text("+ New roster", color = Color.Black) }, onClick = { showMenu = false; onNew() })
+                DropdownMenuItem(text = { Text("+ New roster") }, onClick = { showMenu = false; onNew() })
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!yearView) Button(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month", color = Color.Black) }
-            else OutlinedButton(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month", color = Color.Black) }
-            if (yearView) Button(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year", color = Color.Black) }
-            else OutlinedButton(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year · PRO", color = Color.Black) }
+            if (!yearView) Button(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month") }
+            else OutlinedButton(onClick = onMonthView, modifier = Modifier.weight(1f)) { Text("Month") }
+            if (yearView) Button(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year") }
+            else OutlinedButton(onClick = onYearView, modifier = Modifier.weight(1f)) { Text("Year · PRO") }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { onStep(-1) }, modifier = Modifier.size(48.dp).semantics {
                 contentDescription = if (yearView) "Previous year" else "Previous month"
-            }) { Text("<", style = MaterialTheme.typography.titleLarge, color = Color.Black) }
+            }) { Text("<", style = MaterialTheme.typography.titleLarge) }
             Text(if (yearView) month.year.toString() else iosMonthNames[month.month - 1] + " " + month.year,
                 modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold, color = Color.Black, textAlign = TextAlign.Center)
+                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             TextButton(onClick = { onStep(1) }, modifier = Modifier.size(48.dp).semantics {
                 contentDescription = if (yearView) "Next year" else "Next month"
-            }) { Text(">", style = MaterialTheme.typography.titleLarge, color = Color.Black) }
+            }) { Text(">", style = MaterialTheme.typography.titleLarge) }
         }
         Text(when {
             schedule.shutdown -> "Shutdown · ${schedule.periods.size} periods · ends ${end?.toIsoString()}"
             schedule.custom -> "Custom sequence · ${schedule.periods.size} periods"
             else -> schedule.pattern.label + " roster"
         }, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium,
-            color = Color.Black, textAlign = TextAlign.Center)
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             val status = schedule.status(todayOffset)
@@ -189,22 +187,16 @@ private fun IosRosterCalendar(
                 todayOffset < 0 -> "Roster starts in " + -todayOffset + if (todayOffset == -1L) " day" else " days"
                 status != null -> "Today: ${status.period.type.name} · day ${status.dayInPeriod} of ${status.period.days}"
                 else -> "Shutdown ended " + end?.toIsoString().orEmpty()
-            }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = Color.Black)
-            OutlinedButton(onClick = {
+            }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = {
                 selectedDay = null
                 onMonth(CalendarMonth(today.year, today.month))
-            }, modifier = Modifier.padding(start = 8.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = Color.Black
-                ),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-            ) { Text("Today", color = Color.Black, fontWeight = FontWeight.SemiBold) }
+            }) { Text("Today") }
         }
         val missing = regions.filterNot { it.hasCoverageFor(month.year) }
         if (missing.isNotEmpty()) {
             Text("Holiday dates not available for " + missing.joinToString { it.name } + " " + month.year,
-                color = Color.Black)
+                color = MaterialTheme.colorScheme.error)
         }
         Box(Modifier.fillMaxWidth().iosCalendarSwipe(onStep = onStep)) {
             if (yearView) IosRosterYearGrid(month.year, start, schedule, today, regions)
@@ -217,7 +209,7 @@ private fun IosRosterCalendar(
                 Text(IosRosterPhrases.phraseFor(today, schedule.workOn(today, start) == true),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    color = Color.Black, textAlign = TextAlign.Center)
+                    color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
             }
         }
         IosCalendarLegend(schedule)
@@ -226,22 +218,22 @@ private fun IosRosterCalendar(
                 val offset = firstOffset + day - 1
                 val period = schedule.status(offset)?.period
                 FifokitPanel {
-                    Text("Selected: " + iosMonthNames[month.month - 1] + " " + day, color = Color.Black)
+                    Text("Selected: " + iosMonthNames[month.month - 1] + " " + day)
                     Text(when (period?.type) {
                         PeriodType.WORK -> "Work day"
                         PeriodType.DAY -> "Day shift"
                         PeriodType.NIGHT -> "Night shift"
                         PeriodType.OFF -> "Day off"
                         null -> if (offset < 0) "Before roster starts" else "After shutdown ends"
-                    }, color = Color.Black)
-                    holidays[day].orEmpty().forEach { Text("Public holiday: " + it, color = Color.Black) }
+                    })
+                    holidays[day].orEmpty().forEach { Text("Public holiday: " + it) }
                 }
             }
             if (holidays.values.any { it.isNotEmpty() }) {
                 FifokitPanel {
-                    Text("Public holidays this month", style = MaterialTheme.typography.titleMedium, color = Color.Black)
+                    Text("Public holidays this month", style = MaterialTheme.typography.titleMedium)
                     for ((day, names) in holidays) {
-                        for (name in names) Text(day.toString() + " " + iosMonthNames[month.month - 1] + ": " + name, color = Color.Black)
+                        for (name in names) Text(day.toString() + " " + iosMonthNames[month.month - 1] + ": " + name)
                     }
                 }
             }

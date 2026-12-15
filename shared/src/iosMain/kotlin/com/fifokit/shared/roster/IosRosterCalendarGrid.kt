@@ -27,9 +27,7 @@ internal object IosCalendarColors {
     val day = Color(0xFF23AD23)
     val night = Color(0xFF3949AB)
     val off = Color(0xFFC4B5FD)
-    // Android calendar: default Material 3 dark tertiaryContainer.
-    val holiday = Color(0xFF633B48)
-    val text = Color.Black
+    val holiday = Color(0xFFF48FB1)
 
     @Composable
     fun background(type: PeriodType?): Color = when (type) {
@@ -38,6 +36,13 @@ internal object IosCalendarColors {
         PeriodType.NIGHT -> night
         PeriodType.OFF -> off
         null -> MaterialTheme.colorScheme.surface
+    }
+
+    @Composable
+    fun foreground(type: PeriodType?): Color = when (type) {
+        PeriodType.WORK, PeriodType.DAY, PeriodType.OFF -> Color(0xFF111111)
+        PeriodType.NIGHT -> Color.White
+        else -> MaterialTheme.colorScheme.onSurface
     }
 }
 
@@ -56,20 +61,19 @@ internal fun IosRosterMonthGrid(
     val firstOffset = month.daysFrom(start.year, start.month, start.day)
     val todayOffset = (today.toEpochMillis() - start.toEpochMillis()) / 86_400_000L
     val weekCount = if (compact) 6 else (month.firstWeekday + month.daysInMonth + 6) / 7
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 0.dp)) {
-        Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 0.dp else 4.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 5.dp)) {
+        Row(Modifier.fillMaxWidth()) {
             for (name in listOf("M", "T", "W", "T", "F", "S", "S")) {
                 Text(name, Modifier.weight(1f), textAlign = TextAlign.Center,
                     fontSize = if (compact) 9.sp else 12.sp, fontWeight = FontWeight.SemiBold,
-                    color = IosCalendarColors.text)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         for (week in 0 until weekCount) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 0.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
                 for (weekday in 0 until 7) {
                     val day = week * 7 + weekday - month.firstWeekday + 1
-                    val size = Modifier.weight(1f).aspectRatio(1f)
-                        .then(if (compact) Modifier else Modifier.padding(2.dp))
+                    val size = Modifier.weight(1f).aspectRatio(if (compact) 1f else 0.9f)
                     if (day !in 1..month.daysInMonth) {
                         Spacer(size)
                     } else {
@@ -81,6 +85,8 @@ internal fun IosRosterMonthGrid(
                         val isSelected = selectedDay == day
                         val shape = RoundedCornerShape(if (compact) 3.dp else 6.dp)
                         val shiftColor = IosCalendarColors.background(period)
+                        val shiftText = IosCalendarColors.foreground(period)
+                        val topText = if (holiday) Color(0xFF111111) else shiftText
                         val outline = when {
                             isToday -> MaterialTheme.colorScheme.onSurface
                             isStart -> MaterialTheme.colorScheme.outline
@@ -105,27 +111,27 @@ internal fun IosRosterMonthGrid(
                                             horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(day.toString(), fontSize = 15.sp, lineHeight = 17.sp,
                                                 fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                                color = IosCalendarColors.text,
+                                                color = if (isToday) MaterialTheme.colorScheme.surface else topText,
                                                 modifier = Modifier
-                                                    .background(if (isToday) Color.White else Color.Transparent,
+                                                    .background(if (isToday) MaterialTheme.colorScheme.onSurface else Color.Transparent,
                                                         RoundedCornerShape(4.dp))
                                                     .padding(horizontal = 3.dp))
                                             if (holiday) Text("PH", fontSize = 8.sp, lineHeight = 10.sp,
-                                                fontWeight = FontWeight.Bold, color = IosCalendarColors.text)
+                                                fontWeight = FontWeight.Bold, color = topText)
                                         }
                                     }
                                 }
                                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     if (!compact && period != null) {
                                         Text(period.name, fontSize = 10.sp, lineHeight = 12.sp,
-                                            fontWeight = FontWeight.SemiBold, color = IosCalendarColors.text, maxLines = 1)
+                                            fontWeight = FontWeight.SemiBold, color = shiftText, maxLines = 1)
                                     }
                                 }
                             }
                             if (compact) {
                                 Text(day.toString(), fontSize = 9.sp, lineHeight = 11.sp,
                                     fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Medium,
-                                    color = IosCalendarColors.text,
+                                    color = if (holiday) Color(0xFF111111) else shiftText,
                                     modifier = Modifier.align(Alignment.Center)
                                         .background(if (holiday) IosCalendarColors.holiday else Color.Transparent,
                                             RoundedCornerShape(2.dp)))
@@ -160,8 +166,7 @@ internal fun IosRosterYearGrid(
                         color = MaterialTheme.colorScheme.surfaceVariant) {
                         Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(iosMonthNames[month.month - 1], Modifier.fillMaxWidth(),
-                                style = MaterialTheme.typography.titleSmall, color = IosCalendarColors.text,
-                                textAlign = TextAlign.Center)
+                                style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
                             IosRosterMonthGrid(month, start, schedule, today, regions, compact = true)
                         }
                     }
@@ -177,9 +182,9 @@ internal fun IosCalendarLegend(schedule: RosterSchedule) {
         else setOf(PeriodType.WORK, PeriodType.OFF)
     val labels = buildList {
         for (type in listOf(PeriodType.DAY, PeriodType.NIGHT, PeriodType.WORK, PeriodType.OFF)) {
-            if (type in types) add(Triple(type.name, IosCalendarColors.background(type), IosCalendarColors.text))
+            if (type in types) add(Triple(type.name, IosCalendarColors.background(type), IosCalendarColors.foreground(type)))
         }
-        add(Triple("PH", IosCalendarColors.holiday, IosCalendarColors.text))
+        add(Triple("PH", IosCalendarColors.holiday, Color(0xFF111111)))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -191,8 +196,8 @@ internal fun IosCalendarLegend(schedule: RosterSchedule) {
             }
         }
         Text("Thick border = today · Thin border = roster start",
-            style = MaterialTheme.typography.labelSmall, color = IosCalendarColors.text)
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("PH = public holiday · Blank = outside roster",
-            style = MaterialTheme.typography.labelSmall, color = IosCalendarColors.text)
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
