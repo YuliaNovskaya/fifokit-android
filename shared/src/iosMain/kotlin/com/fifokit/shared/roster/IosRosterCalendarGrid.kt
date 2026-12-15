@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,7 +28,10 @@ internal object IosCalendarColors {
     val day = Color(0xFF23AD23)
     val night = Color(0xFF3949AB)
     val off = Color(0xFFC4B5FD)
-    val holiday = Color(0xFFF48FB1)
+    // Android's calendar uses the default dark Material PH colour pair.
+    private val androidHolidayColors = darkColorScheme()
+    val holiday = androidHolidayColors.tertiaryContainer
+    val holidayText = androidHolidayColors.onTertiaryContainer
 
     @Composable
     fun background(type: PeriodType?): Color = when (type) {
@@ -61,8 +65,8 @@ internal fun IosRosterMonthGrid(
     val firstOffset = month.daysFrom(start.year, start.month, start.day)
     val todayOffset = (today.toEpochMillis() - start.toEpochMillis()) / 86_400_000L
     val weekCount = if (compact) 6 else (month.firstWeekday + month.daysInMonth + 6) / 7
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 5.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 0.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = if (compact) 0.dp else 4.dp)) {
             for (name in listOf("M", "T", "W", "T", "F", "S", "S")) {
                 Text(name, Modifier.weight(1f), textAlign = TextAlign.Center,
                     fontSize = if (compact) 9.sp else 12.sp, fontWeight = FontWeight.SemiBold,
@@ -70,10 +74,11 @@ internal fun IosRosterMonthGrid(
             }
         }
         for (week in 0 until weekCount) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 0.dp)) {
                 for (weekday in 0 until 7) {
                     val day = week * 7 + weekday - month.firstWeekday + 1
-                    val size = Modifier.weight(1f).aspectRatio(if (compact) 1f else 0.9f)
+                    val size = Modifier.weight(1f).aspectRatio(1f)
+                        .then(if (compact) Modifier else Modifier.padding(2.dp))
                     if (day !in 1..month.daysInMonth) {
                         Spacer(size)
                     } else {
@@ -86,7 +91,7 @@ internal fun IosRosterMonthGrid(
                         val shape = RoundedCornerShape(if (compact) 3.dp else 6.dp)
                         val shiftColor = IosCalendarColors.background(period)
                         val shiftText = IosCalendarColors.foreground(period)
-                        val topText = if (holiday) Color(0xFF111111) else shiftText
+                        val topText = if (holiday) IosCalendarColors.holidayText else shiftText
                         val outline = when {
                             isToday -> MaterialTheme.colorScheme.onSurface
                             isStart -> MaterialTheme.colorScheme.outline
@@ -131,7 +136,7 @@ internal fun IosRosterMonthGrid(
                             if (compact) {
                                 Text(day.toString(), fontSize = 9.sp, lineHeight = 11.sp,
                                     fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.Medium,
-                                    color = if (holiday) Color(0xFF111111) else shiftText,
+                                    color = if (holiday) IosCalendarColors.holidayText else shiftText,
                                     modifier = Modifier.align(Alignment.Center)
                                         .background(if (holiday) IosCalendarColors.holiday else Color.Transparent,
                                             RoundedCornerShape(2.dp)))
@@ -184,7 +189,7 @@ internal fun IosCalendarLegend(schedule: RosterSchedule) {
         for (type in listOf(PeriodType.DAY, PeriodType.NIGHT, PeriodType.WORK, PeriodType.OFF)) {
             if (type in types) add(Triple(type.name, IosCalendarColors.background(type), IosCalendarColors.foreground(type)))
         }
-        add(Triple("PH", IosCalendarColors.holiday, Color(0xFF111111)))
+        add(Triple("PH", IosCalendarColors.holiday, IosCalendarColors.holidayText))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
