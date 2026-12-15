@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Icon
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
@@ -168,6 +169,7 @@ internal fun IosAppShell(
         bottomBar = {
             if ((roster != null || navigation.signedIn) && page != "accept") {
                 val colors = MaterialTheme.colorScheme
+                val tabColor = if (colors.surface.luminance() < 0.5f) FifoOrange else Color.Black
                 Surface(color = colors.surface, tonalElevation = 0.dp) {
                     Row(
                         Modifier.fillMaxWidth()
@@ -185,6 +187,7 @@ internal fun IosAppShell(
                                 else -> tab == item
                             }
                             val alpha = if (navigation.accountBusy) 0.38f else 1f
+                            val iconColor = if (item == IosTab.CALENDAR) Color.Black else tabColor
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 Column(
                                     Modifier.size(56.dp).clip(CircleShape)
@@ -219,14 +222,14 @@ internal fun IosAppShell(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    CompositionLocalProvider(LocalContentColor provides Color.Black.copy(alpha = alpha)) {
+                                    CompositionLocalProvider(LocalContentColor provides iconColor.copy(alpha = alpha)) {
                                         if (item == IosTab.EDIT) Icon(editIcon, contentDescription = null, modifier = Modifier.size(22.dp))
                                         else RosterNavIcon(item)
                                     }
                                     if (item != IosTab.CALENDAR) {
                                         Spacer(Modifier.height(2.dp))
                                         Text(item.label, maxLines = 1, fontSize = 11.sp, lineHeight = 13.sp,
-                                            color = Color.Black.copy(alpha = alpha),
+                                            color = tabColor.copy(alpha = alpha),
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                     }
                                 }
