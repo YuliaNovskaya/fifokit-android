@@ -46,7 +46,9 @@ struct WidgetPalette {
     static let orange = FifokitPalette.work
     static let day = FifokitPalette.day
     static let night = FifokitPalette.night
-    static let holiday = FifokitPalette.holiday
+    // Match IosCalendarColors: dark Material tertiaryContainer / onTertiaryContainer.
+    static let holiday = Color(red: 99/255, green: 59/255, blue: 72/255)
+    static let holidayText = Color(red: 255/255, green: 216/255, blue: 228/255)
     static let ink = FifokitPalette.ink
 
     var background: Color { scheme == .dark ? Self.ink : Color(white: 0.98) }
@@ -87,18 +89,22 @@ struct WidgetEmptyRoster: View {
 
 struct SwingWidgetView: View {
     let entry: RosterWidgetEntry
+    @Environment(\.widgetFamily) private var family
     @Environment(\.colorScheme) private var systemColorScheme
     private var palette: WidgetPalette { WidgetPalette(appearance: entry.snapshot.appearance, system: systemColorScheme) }
+    private var accent: Color {
+        family == .systemSmall && palette.scheme == .light ? WidgetPalette.orange : palette.accent
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text("FIFOKIT").font(.caption.bold()).foregroundStyle(palette.accent)
+            Text("FIFOKIT").font(.caption.bold()).foregroundStyle(accent)
             if let calendar = WidgetRosterCalendar(entry.snapshot.roster) {
                 let swing = calendar.swing(on: entry.date)
                 Text(swing.title).font(.title3.bold()).lineLimit(1).minimumScaleFactor(0.65)
                 Text(swing.period).lineLimit(1)
                 Text(swing.change).lineLimit(1)
-                Text(swing.next).fontWeight(.semibold).foregroundStyle(palette.accent)
+                Text(swing.next).fontWeight(.semibold).foregroundStyle(accent)
                     .lineLimit(1).minimumScaleFactor(0.70)
                 Text(calendar.roster.name).font(.caption.bold()).foregroundStyle(palette.secondary).lineLimit(1)
             } else { WidgetEmptyRoster(palette: palette) }

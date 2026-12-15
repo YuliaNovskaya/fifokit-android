@@ -32,7 +32,7 @@ struct CompactCalendarWidgetView: View {
         let weeks = calendar.month(containing: entry.date)
         return VStack(alignment: .leading, spacing: large ? 5 : 2) {
             HStack(spacing: 6) {
-                Text("FIFOKIT").foregroundStyle(palette.accent)
+                Text("FIFOKIT").foregroundStyle(WidgetPalette.orange)
                 Text(calendar.dateLabel(entry.date, format: "MMMM yyyy"))
             }
             .font(.system(size: large ? 17 : 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
@@ -67,7 +67,7 @@ struct CompactCalendarWidgetView: View {
             HStack(spacing: large ? 6 : 4) {
                 ForEach(labels, id: \.self) { label in
                     Text(label).font(.system(size: large ? 10 : 8, weight: .semibold))
-                        .foregroundStyle(label == "PH" ? WidgetPalette.ink : palette.shiftText(label))
+                        .foregroundStyle(label == "PH" ? WidgetPalette.holidayText : palette.shiftText(label))
                         .padding(.horizontal, large ? 6 : 4).padding(.vertical, large ? 3 : 2)
                         .background(label == "PH" ? WidgetPalette.holiday : palette.shift(label),
                                     in: RoundedRectangle(cornerRadius: 3))
@@ -86,7 +86,7 @@ private struct CalendarWidgetDay: View {
     let large: Bool
     let palette: WidgetPalette
     private var topColor: Color { day.isHoliday ? WidgetPalette.holiday : palette.shift(day.shift) }
-    private var topText: Color { day.isHoliday ? WidgetPalette.ink : palette.shiftText(day.shift) }
+    private var topText: Color { day.isHoliday ? WidgetPalette.holidayText : palette.shiftText(day.shift) }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: large ? 5 : 2) }
 
     var body: some View {
