@@ -28,6 +28,8 @@ import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.fifokit.app.MainActivity
+import com.fifokit.app.data.RosterPreferences
+import kotlinx.coroutines.flow.first
 import com.fifokit.app.domain.roster.RosterSegmentType
 import com.fifokit.app.ui.theme.FifoDayShift
 import com.fifokit.app.ui.theme.FifoNightShift
@@ -55,7 +57,11 @@ class CompactRosterCalendarWidget :
             dataSource.prepare()
         }
 
+        val appearanceFlow = RosterPreferences(context.applicationContext).appearance
+        val initialAppearance = appearanceFlow.first()
+
         provideContent {
+            val appearance by appearanceFlow.collectAsState(initial = initialAppearance)
             val roster by
                 dataSource
                     .observeActiveRoster()
@@ -92,21 +98,12 @@ class CompactRosterCalendarWidget :
                 isPro =
                     entitlement.isPro,
                 month = month,
-                today = today
+                today = today,
+                palette = RosterWidgetPalette(appearance)
             )
         }
     }
 }
-
-private val compactBackground =
-    ColorProvider(
-        Color(0xFF111111)
-    )
-
-private val compactSurface =
-    ColorProvider(
-        Color(0xFF242424)
-    )
 
 private val compactOrange =
     ColorProvider(
@@ -127,18 +124,14 @@ private val compactDark =
         Color(0xFF111111)
     )
 
-private val compactSecondary =
-    ColorProvider(
-        Color(0xFFB3B3B3)
-    )
-
 @Composable
 private fun CompactRosterCalendarContent(
     context: Context,
     roster: WidgetRoster?,
     isPro: Boolean,
     month: YearMonth,
-    today: LocalDate
+    today: LocalDate,
+    palette: RosterWidgetPalette
 ) {
     val openIntent =
         Intent(
@@ -170,7 +163,7 @@ private fun CompactRosterCalendarContent(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(
-                compactBackground
+                palette.background
             )
             .clickable(
                 openAction
@@ -184,7 +177,7 @@ private fun CompactRosterCalendarContent(
                         "ROSTER CALENDAR",
                     style = TextStyle(
                         color =
-                            compactWhite,
+                            palette.foreground,
                         fontSize = 18.sp,
                         fontWeight =
                             FontWeight.Bold
@@ -196,7 +189,7 @@ private fun CompactRosterCalendarContent(
                         "FIFOKIT Pro · Tap to unlock",
                     style = TextStyle(
                         color =
-                            compactOrange,
+                            palette.accent,
                         fontSize = 12.sp,
                         fontWeight =
                             FontWeight.Bold
@@ -210,7 +203,7 @@ private fun CompactRosterCalendarContent(
                         "No active roster",
                     style = TextStyle(
                         color =
-                            compactWhite,
+                            palette.foreground,
                         fontSize = 18.sp,
                         fontWeight =
                             FontWeight.Bold
@@ -222,7 +215,7 @@ private fun CompactRosterCalendarContent(
                         "Open FIFOKIT to create a roster",
                     style = TextStyle(
                         color =
-                            compactSecondary,
+                            palette.secondary,
                         fontSize = 11.sp
                     )
                 )
@@ -242,7 +235,7 @@ private fun CompactRosterCalendarContent(
                                 " " +
                                 month.year,
                     style = TextStyle(
-                        color = compactWhite,
+                        color = palette.foreground,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     ),
@@ -252,15 +245,16 @@ private fun CompactRosterCalendarContent(
                 Text(
                     text = roster.name,
                     style = TextStyle(
-                        color = compactSecondary,
+                        color = palette.secondary,
                         fontSize = 11.sp
                     ),
                     maxLines = 1
                 )
 
-                WeekdayRow()
+                WeekdayRow(palette)
 
                 CompactCalendarRows(
+                    palette = palette,
                     days =
                         CompactRosterCalendarCalculator
                             .monthCells(
@@ -276,7 +270,7 @@ private fun CompactRosterCalendarContent(
                         "Green DAY · Blue NIGHT · Orange WORK · PH Holiday",
                     style = TextStyle(
                         color =
-                            compactSecondary,
+                            palette.secondary,
                         fontSize = 10.sp
                     ),
                     maxLines = 1
@@ -287,7 +281,7 @@ private fun CompactRosterCalendarContent(
 }
 
 @Composable
-private fun WeekdayRow() {
+private fun WeekdayRow(palette: RosterWidgetPalette) {
     Row(
         modifier =
             GlanceModifier
@@ -310,7 +304,7 @@ private fun WeekdayRow() {
                         .padding(1.dp),
                 style = TextStyle(
                     color =
-                        compactSecondary,
+                        palette.secondary,
                     fontSize = 10.sp,
                     fontWeight =
                         FontWeight.Bold,
@@ -324,6 +318,7 @@ private fun WeekdayRow() {
 
 @Composable
 private fun CompactCalendarRows(
+    palette: RosterWidgetPalette,
     days: List<
             WidgetCalendarDay?
             >
@@ -358,7 +353,7 @@ private fun CompactCalendarRows(
                             )
                         } else {
                             val background = when {
-                                !day.isWorkDay -> compactSurface
+                                !day.isWorkDay -> palette.surface
                                 day.shiftType == RosterSegmentType.DAY -> compactDay
                                 day.shiftType == RosterSegmentType.NIGHT -> compactNight
                                 else -> compactOrange
@@ -366,7 +361,7 @@ private fun CompactCalendarRows(
                             val foreground = when {
                                 day.shiftType == RosterSegmentType.NIGHT && day.isWorkDay -> compactWhite
                                 day.isWorkDay -> compactDark
-                                else -> compactWhite
+                                else -> palette.foreground
                             }
                             val dayLabel = if (day.isToday) "[${day.date.dayOfMonth}]"
                                 else day.date.dayOfMonth.toString()
@@ -404,7 +399,7 @@ private fun CompactCalendarRows(
                                         .padding(2.dp).background(background)
                                         .padding(vertical = 3.dp),
                                     style = TextStyle(
-                                        color = if (day.isToday && !day.isWorkDay) compactOrange else foreground,
+                                        color = if (day.isToday && !day.isWorkDay) palette.accent else foreground,
                                         fontSize = 11.sp,
                                         fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
                                         textAlign = TextAlign.Center

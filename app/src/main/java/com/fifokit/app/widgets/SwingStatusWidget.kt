@@ -6,7 +6,6 @@ import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -24,8 +23,9 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
-import androidx.glance.unit.ColorProvider
 import com.fifokit.app.MainActivity
+import com.fifokit.app.data.RosterPreferences
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -47,7 +47,11 @@ class SwingStatusWidget :
             dataSource.prepare()
         }
 
+        val appearanceFlow = RosterPreferences(context.applicationContext).appearance
+        val initialAppearance = appearanceFlow.first()
+
         provideContent {
+            val appearance by appearanceFlow.collectAsState(initial = initialAppearance)
             val roster by
                 dataSource
                     .observeActiveRoster()
@@ -71,31 +75,12 @@ class SwingStatusWidget :
             SwingStatusContent(
                 context = context,
                 roster = roster,
-                today = today
+                today = today,
+                palette = RosterWidgetPalette(appearance)
             )
         }
     }
 }
-
-private val widgetBackground =
-    ColorProvider(
-        Color(0xFF111111)
-    )
-
-private val widgetOrange =
-    ColorProvider(
-        Color(0xFFF5A623)
-    )
-
-private val widgetWhite =
-    ColorProvider(
-        Color(0xFFFFFFFF)
-    )
-
-private val widgetSecondary =
-    ColorProvider(
-        Color(0xFFB3B3B3)
-    )
 
 private val widgetDateFormatter =
     DateTimeFormatter
@@ -105,7 +90,8 @@ private val widgetDateFormatter =
 private fun SwingStatusContent(
     context: Context,
     roster: WidgetRoster?,
-    today: LocalDate
+    today: LocalDate,
+    palette: RosterWidgetPalette
 ) {
     val openAppIntent =
         Intent(
@@ -127,7 +113,7 @@ private fun SwingStatusContent(
         modifier = GlanceModifier
             .fillMaxSize()
             .background(
-                widgetBackground
+                palette.background
             )
             .clickable(
                 openAppAction
@@ -138,7 +124,7 @@ private fun SwingStatusContent(
             Text(
                 text = "FIFOKIT",
                 style = TextStyle(
-                    color = widgetOrange,
+                    color = palette.accent,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -148,7 +134,7 @@ private fun SwingStatusContent(
                 text =
                     "No active roster",
                 style = TextStyle(
-                    color = widgetWhite,
+                    color = palette.foreground,
                     fontSize = 20.sp,
                     fontWeight =
                         FontWeight.Bold
@@ -166,7 +152,7 @@ private fun SwingStatusContent(
                     "Open FIFOKIT to create a roster",
                 style = TextStyle(
                     color =
-                        widgetSecondary,
+                        palette.secondary,
                     fontSize = 13.sp
                 )
             )
@@ -307,7 +293,7 @@ private fun SwingStatusContent(
             Text(
                 text = "FIFOKIT",
                 style = TextStyle(
-                    color = widgetOrange,
+                    color = palette.accent,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -322,7 +308,7 @@ private fun SwingStatusContent(
             Text(
                 text = statusLabel,
                 style = TextStyle(
-                    color = widgetWhite,
+                    color = palette.foreground,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -331,7 +317,7 @@ private fun SwingStatusContent(
             Text(
                 text = periodText,
                 style = TextStyle(
-                    color = widgetSecondary,
+                    color = palette.secondary,
                     fontSize = 16.sp
                 )
             )
@@ -339,7 +325,7 @@ private fun SwingStatusContent(
             Text(
                 text = changeText,
                 style = TextStyle(
-                    color = widgetSecondary,
+                    color = palette.secondary,
                     fontSize = 15.sp
                 )
             )
@@ -353,7 +339,7 @@ private fun SwingStatusContent(
                                     widgetDateFormatter
                                 ),
                 style = TextStyle(
-                    color = widgetOrange,
+                    color = palette.accent,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -362,7 +348,7 @@ private fun SwingStatusContent(
             Text(
                 text = roster.name,
                 style = TextStyle(
-                    color = widgetSecondary,
+                    color = palette.secondary,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
                 ),

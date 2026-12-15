@@ -6,6 +6,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -17,6 +20,8 @@ import com.fifokit.app.analytics.AnalyticsEvents
 import com.fifokit.app.analytics.AnalyticsParams
 import com.fifokit.app.ui.FIFOKITApp
 import com.fifokit.app.ui.theme.FIFOKITTheme
+import com.fifokit.app.ui.theme.isFifokitDarkTheme
+import com.fifokit.app.data.RosterPreferences
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.logEvent
 
@@ -33,12 +38,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         enableEdgeToEdge()
-
-        WindowCompat.getInsetsController(
-            window,
-            window.decorView
-        ).isAppearanceLightStatusBars =
-            false
 
         val widgetType =
             intent
@@ -75,7 +74,20 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            FIFOKITTheme {
+            val preferences = remember {
+                RosterPreferences(applicationContext)
+            }
+            val appearance by preferences.appearance.collectAsState(initial = "system")
+            val dark = isFifokitDarkTheme(appearance)
+
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+
+            FIFOKITTheme(dark = dark) {
                 val request =
                     appLinkRequest
 

@@ -21,7 +21,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import com.fifokit.app.ui.components.FifokitBackButton
 import com.fifokit.app.ui.components.FifokitTopBar
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import com.fifokit.app.data.RosterPreferences
+import com.fifokit.app.ui.theme.isFifokitDarkTheme
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -69,6 +80,10 @@ fun SettingsScreen(
     onReminderTimeChange: (Int, Int) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
+    val preferences = remember(context) { RosterPreferences(context.applicationContext) }
+    val appearance by preferences.appearance.collectAsState(initial = "system")
+    val dark = isFifokitDarkTheme(appearance)
+    val scope = rememberCoroutineScope()
     val analytics = FirebaseAnalytics.getInstance(context)
     val notificationsEnabled =
         NotificationManagerCompat.from(context).areNotificationsEnabled()
@@ -207,6 +222,41 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
+                text = "Appearance",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            Column(Modifier.fillMaxWidth().selectableGroup()) {
+                listOf(
+                    "system" to "System default",
+                    "light" to "Light",
+                    "dark" to "Dark"
+                ).forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = appearance == value,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    scope.launch { preferences.setAppearance(value) }
+                                }
+                            )
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = appearance == value,
+                            onClick = null
+                        )
+                        Text(label, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Text(
                 text = "Notifications",
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium
             )
@@ -321,6 +371,8 @@ fun SettingsScreen(
                     onClick = {
                         TimePickerDialog(
                             context,
+                            if (dark) android.R.style.Theme_Material_Dialog_Alert
+                            else android.R.style.Theme_Material_Light_Dialog_Alert,
                             { _, hour, minute ->
                                 onReminderTimeChange(hour, minute)
                             },

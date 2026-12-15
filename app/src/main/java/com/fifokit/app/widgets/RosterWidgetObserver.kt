@@ -16,7 +16,8 @@ private data class WidgetRefreshKey(
     val rostersHash: Int,
     val activeRosterId: Long?,
     val selectedStates: Set<String>,
-    val isPro: Boolean
+    val isPro: Boolean,
+    val appearance: String
 )
 
 class RosterWidgetObserver(
@@ -47,13 +48,15 @@ class RosterWidgetObserver(
                 rosterRepository.observeAllRosters(),
                 rosterPreferences.activeRosterId,
                 rosterPreferences.selectedStates,
-                ProEntitlementManager.entitlement
-            ) { rosters, activeRosterId, selectedStates, entitlement ->
+                ProEntitlementManager.entitlement,
+                rosterPreferences.appearance
+            ) { rosters, activeRosterId, selectedStates, entitlement, appearance ->
                 WidgetRefreshKey(
                     rostersHash = rosters.hashCode(),
                     activeRosterId = activeRosterId,
                     selectedStates = selectedStates,
-                    isPro = entitlement.isPro
+                    isPro = entitlement.isPro,
+                    appearance = appearance
                 )
             }
                 .distinctUntilChanged()

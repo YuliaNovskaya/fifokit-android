@@ -37,6 +37,7 @@ class RosterPreferences(
 ) {
 
     private object Keys {
+        val APPEARANCE = stringPreferencesKey("appearance")
         val PATTERN = stringPreferencesKey("pattern")
         val START_DATE = stringPreferencesKey("start_date")
         val SELECTED_STATES = stringSetPreferencesKey("selected_states")
@@ -71,6 +72,20 @@ class RosterPreferences(
         val SHARED_TIME_REMINDERS_ENABLED =
             booleanPreferencesKey("shared_time_reminders_enabled")
 
+    }
+
+    val appearance: Flow<String> =
+        context.dataStore.data.map { preferences ->
+            preferences[Keys.APPEARANCE]
+                ?.takeIf { it in setOf("system", "light", "dark") }
+                ?: "system"
+        }
+
+    suspend fun setAppearance(value: String) {
+        require(value in setOf("system", "light", "dark"))
+        context.dataStore.edit { preferences ->
+            preferences[Keys.APPEARANCE] = value
+        }
     }
 
     val savedRoster: Flow<SavedRoster?> =

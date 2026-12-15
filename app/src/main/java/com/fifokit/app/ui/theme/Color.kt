@@ -7,6 +7,7 @@ val FifoSurface = Color(0xFF1B1B1B)
 val FifoSurfaceVariant = Color(0xFF242424)
 
 val FifoOrange = Color(0xFFF5A623)
+val FifoLightAccent = Color(0xFF6650A4)
 
 val FifoWhite = Color(0xFFFFFFFF)
 val FifoTextSecondary = Color(0xFFB3B3B3)
