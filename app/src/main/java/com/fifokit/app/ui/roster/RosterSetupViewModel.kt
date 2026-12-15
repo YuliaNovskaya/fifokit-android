@@ -346,6 +346,10 @@ class RosterSetupViewModel(
         val wasCustom =
             isCustomRoster
 
+        if (!isShutdownRoster) {
+            startDate = LocalDate.now()
+        }
+
         isCustomRoster = true
         isShutdownRoster = true
 
