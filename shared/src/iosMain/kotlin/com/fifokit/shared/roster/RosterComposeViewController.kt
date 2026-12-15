@@ -140,7 +140,9 @@ private fun IosRosterCalendar(
         RosterStartDate.fromEpochMillis(start.toEpochMillis() + (schedule.duration - 1) * 86_400_000L) else null
     val holidays = remember(month, regions) {
         (1..month.daysInMonth).associateWith { day ->
-            regions.mapNotNull { it.holidayOn(month.year, month.month, day)?.name }.distinct()
+            regions.mapNotNull {
+                it.holidayOn(month.year, month.month, day)?.name?.removeSuffix(" holiday")
+            }.distinct()
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
