@@ -226,7 +226,7 @@ internal fun IosAppShell(
                                     if (item != IosTab.CALENDAR) {
                                         Spacer(Modifier.height(2.dp))
                                         Text(item.label, maxLines = 1, fontSize = 11.sp, lineHeight = 13.sp,
-                                            color = colors.primary.copy(alpha = alpha),
+                                            color = Color.Black.copy(alpha = alpha),
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
                                     }
                                 }
@@ -362,5 +362,6 @@ private fun RosterNavIcon(item: IosTab) {
             }
         }.build()
     }
-    Icon(vector, contentDescription = if (item == IosTab.CALENDAR) item.label else null, modifier = Modifier.size(22.dp))
+    Icon(vector, contentDescription = if (item == IosTab.CALENDAR) item.label else null,
+        modifier = Modifier.size(if (item == IosTab.CALENDAR) 28.dp else 22.dp))
 }
