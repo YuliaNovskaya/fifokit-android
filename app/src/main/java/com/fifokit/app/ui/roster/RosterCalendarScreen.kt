@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -739,11 +740,31 @@ fun RosterCalendarScreen(
                     modifier = Modifier.height(8.dp)
                 )
 
-                RosterTodaySummary(viewModel)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    RosterTodaySummary(
+                        viewModel = viewModel,
+                        modifier = Modifier.weight(1f)
+                    )
+                    CalendarTodayButton {
+                        selectedCalendarDate = null
+                        month = YearMonth.now()
+                    }
+                }
 
                 Spacer(
                     modifier = Modifier.height(4.dp)
                 )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    CalendarTodayButton { month = YearMonth.now() }
+                }
             }
 
             if (calendarViewMode == CalendarViewMode.MONTH) {
@@ -1131,8 +1152,23 @@ private fun CalendarLegend(shiftTypes: Set<String>) {
 }
 
 @Composable
+private fun CalendarTodayButton(onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+    ) {
+        Text("Today", fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
 private fun RosterTodaySummary(
-    viewModel: RosterSetupViewModel
+    viewModel: RosterSetupViewModel,
+    modifier: Modifier = Modifier
 ) {
     val today = LocalDate.now()
     val shutdownEndDate = viewModel.endDate
@@ -1142,7 +1178,7 @@ private fun RosterTodaySummary(
         today.isBefore(viewModel.startDate)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = modifier,
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceVariant
         ) {
@@ -1166,7 +1202,7 @@ private fun RosterTodaySummary(
         today.isAfter(shutdownEndDate)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = modifier,
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceVariant
         ) {
@@ -1233,7 +1269,7 @@ private fun RosterTodaySummary(
         }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant
     ) {
