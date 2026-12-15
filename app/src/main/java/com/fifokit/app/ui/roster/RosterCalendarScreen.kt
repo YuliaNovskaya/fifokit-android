@@ -53,6 +53,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.analytics.logEvent
 import com.fifokit.app.domain.roster.PublicHolidayProvider
+import com.fifokit.app.domain.roster.AustralianState
 import com.fifokit.app.domain.roster.RosterScheduleCalculator
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Box
@@ -831,6 +832,11 @@ fun RosterCalendarScreen(
                     )
 
                     CalendarLegend(shiftTypes = viewModel.scheduleSegments.map { it.type.name }.toSet().takeIf { viewModel.isCustomRoster || viewModel.isShutdownRoster } ?: emptySet())
+
+                    MonthlyPublicHolidays(
+                        month = month,
+                        selectedStates = viewModel.selectedStates
+                    )
                 }
 
             } else {
@@ -1148,6 +1154,46 @@ private fun CalendarLegend(shiftTypes: Set<String>) {
         Text("Thick border = today · Thin border = roster start",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun MonthlyPublicHolidays(
+    month: YearMonth,
+    selectedStates: Set<AustralianState>
+) {
+    val holidays = remember(month, selectedStates) {
+        PublicHolidayProvider.holidaysFor(month.year, selectedStates)
+            .filter { YearMonth.from(it.date) == month }
+            .map { holiday ->
+                holiday.date to holiday.name.removeSuffix(" Holiday").removeSuffix(" holiday")
+            }
+            .distinct()
+    }
+
+    if (holidays.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(8.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    "Public holidays this month",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                holidays.forEach { (date, name) ->
+                    Text(
+                        "${date.format(DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()))}: $name",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
+        }
     }
 }
 
