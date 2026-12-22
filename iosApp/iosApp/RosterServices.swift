@@ -179,8 +179,29 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     }
 
     func signIn() async throws {
-        let credential = try await googleCredential()
-        _ = try await Auth.auth().signIn(with: credential)
+        do {
+            let credential = try await googleCredential()
+            _ = try await Auth.auth().signIn(with: credential)
+            #if DEBUG
+            print("FIFOKIT_AUTH: Firebase sign-in completed")
+            #endif
+        } catch {
+            #if DEBUG
+            var current: NSError? = error as NSError
+            for _ in 0..<5 {
+                guard let detail = current else { break }
+                print("FIFOKIT_AUTH:", detail.domain, detail.code, detail.localizedDescription)
+                if let response = detail.userInfo["FIRAuthErrorUserInfoDeserializedResponseKey"] as? [String: Any] {
+                    let payload = response["error"] as? [String: Any] ?? response
+                    if let message = payload["message"] as? String {
+                        print("FIFOKIT_AUTH_SERVER:", message)
+                    }
+                }
+                current = detail.userInfo[NSUnderlyingErrorKey] as? NSError
+            }
+            #endif
+            throw error
+        }
     }
 
     func signOut() throws {
