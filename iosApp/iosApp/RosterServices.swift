@@ -3,6 +3,7 @@ import Combine
 import Network
 import UIKit
 import FirebaseCore
+import FirebaseAppCheck
 import FirebaseAuth
 import FirebaseFirestore
 import GoogleSignIn
@@ -67,6 +68,9 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
            let url = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist"),
            let options = FirebaseOptions(contentsOfFile: url.path),
            options.bundleID == Bundle.main.bundleIdentifier {
+            #if DEBUG
+            AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
+            #endif
             FirebaseApp.configure(options: options)
         }
         if FirebaseApp.app() != nil {
