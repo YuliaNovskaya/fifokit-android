@@ -39,6 +39,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.fifokit.app.domain.sharing.SharedRoster
+import com.fifokit.app.ui.roster.RosterStatusCell
+import com.fifokit.app.ui.roster.calendarCellPalette
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -160,6 +162,20 @@ fun SharedRosterCalendarScreen(
         }
     }
 
+    fun statusOn(date: LocalDate): String? {
+        if (date.isBefore(startDate)) return null
+        if (roster.isCustomRoster) {
+            return RosterScheduleCalculator.statusOn(
+                date = date,
+                startDate = startDate,
+                segments = scheduleSegments,
+                repeat = !roster.isShutdownRoster
+            )?.segment?.type?.name
+        }
+        return if (isWorkDay(date)) "WORK" else "OFF"
+    }
+
+    val cellPalette = calendarCellPalette()
     val firstDayOffset =
         month.atDay(1).dayOfWeek.value - 1
 
@@ -308,104 +324,22 @@ fun SharedRosterCalendarScreen(
 
                 } else {
 
-                    val workDay =
-                        isWorkDay(date)
-
-                    val isPublicHoliday =
-                        PublicHolidayProvider.isPublicHoliday(
-                            date,
-                            ownerStates
-                        )
-
+                    val status = statusOn(date)
+                    val isPublicHoliday = PublicHolidayProvider.isPublicHoliday(date, ownerStates)
                     Surface(
-                        modifier = Modifier
-                            .aspectRatio(1f)
-                            .padding(2.dp),
+                        modifier = Modifier.aspectRatio(1f).padding(2.dp),
                         shape = MaterialTheme.shapes.small,
-                        color =
-                            if (workDay) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            },
-                        border =
-                            if (date == startDate) {
-                                BorderStroke(
-                                    width = 2.dp,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            } else {
-                                null
-                            }
+                        color = cellPalette.background(status),
+                        border = if (date == startDate) {
+                            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                        } else null
                     ) {
-                        Box(
+                        RosterStatusCell(
+                            date = date,
+                            status = status,
+                            holiday = isPublicHoliday,
                             modifier = Modifier.fillMaxSize()
-                        ) {
-                            if (isPublicHoliday) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .fillMaxHeight(0.5f)
-                                        .align(Alignment.TopCenter)
-                                        .background(
-                                            MaterialTheme.colorScheme.tertiaryContainer
-                                        )
-                                )
-
-                                Text(
-                                    text = "PH",
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(4.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-
-                                Text(
-                                    text = date.dayOfMonth.toString(),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-
-                                Text(
-                                    text =
-                                        if (
-                                            roster.isCustomRoster
-                                        ) {
-                                            RosterScheduleCalculator
-                                                .statusOn(
-                                                    date = date,
-                                                    startDate =
-                                                        startDate,
-                                                    segments =
-                                                        scheduleSegments,
-                                                    repeat =
-                                                        !roster
-                                                            .isShutdownRoster
-                                                )
-                                                ?.segment
-                                                ?.type
-                                                ?.name
-                                                ?: ""
-                                        } else if (workDay) {
-                                            "WORK"
-                                        } else {
-                                            "OFF"
-                                        },
-                                    style =
-                                        MaterialTheme.typography
-                                            .labelSmall
-                                )
-                            }
-                        }
+                        )
                     }
                 }
             }

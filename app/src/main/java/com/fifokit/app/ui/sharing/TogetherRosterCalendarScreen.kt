@@ -34,6 +34,9 @@ import com.fifokit.app.domain.roster.RosterScheduleCalculator
 import com.fifokit.app.domain.roster.RosterScheduleCodec
 import com.fifokit.app.domain.sharing.SharedRoster
 import com.fifokit.app.ui.roster.RosterSetupViewModel
+import com.fifokit.app.ui.roster.RosterStatusCell
+import com.fifokit.app.ui.roster.calendarCellPalette
+import com.fifokit.app.ui.roster.calendarCellInk
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -171,6 +174,26 @@ fun TogetherRosterCalendarScreen(
         }
     }
 
+    fun partnerStatusOn(date: LocalDate): String? {
+        if (date.isBefore(partnerStartDate)) return null
+        if (partnerRoster.isCustomRoster) {
+            return RosterScheduleCalculator.statusOn(
+                date = date,
+                startDate = partnerStartDate,
+                segments = partnerScheduleSegments,
+                repeat = !partnerRoster.isShutdownRoster
+            )?.segment?.type?.name
+        }
+        return if (partnerIsWorkDay(date)) "WORK" else "OFF"
+    }
+
+    fun myStatusOn(date: LocalDate): String? {
+        if (!viewModel.isRosterActive(date)) return null
+        if (viewModel.isCustomRoster) return viewModel.scheduleStatusOn(date)?.segment?.type?.name
+        return if (viewModel.isWorkDay(date)) "WORK" else "OFF"
+    }
+
+    val cellPalette = calendarCellPalette()
     val planningSummary =
         FamilyPlanningCalculator.calculate(
             fromDate =
@@ -517,150 +540,28 @@ fun TogetherRosterCalendarScreen(
 
                     } else {
 
-                        val myWork =
-                            viewModel.isWorkDay(date)
-
-                        val partnerWork =
-                            partnerIsWorkDay(date)
-
-                        val sharedOff =
-                            !myWork && !partnerWork
-
-                        val myPublicHoliday =
-                            PublicHolidayProvider.isPublicHoliday(
-                                date,
-                                viewModel.selectedStates
-                            )
-
-                        val partnerPublicHoliday =
-                            PublicHolidayProvider.isPublicHoliday(
-                                date,
-                                partnerStates
-                            )
-
-                        val isPublicHoliday =
-                            if (showMyRosterOnly) myPublicHoliday else myPublicHoliday || partnerPublicHoliday
-
-                        val publicHolidayLabel = if (isPublicHoliday) "PH" else ""
-
-                        val cellBackground =
-                            when {
-                                showMyRosterOnly && myWork -> MaterialTheme.colorScheme.primaryContainer
-                                showMyRosterOnly -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                sharedOff ->
-                                    MaterialTheme.colorScheme
-                                        .tertiaryContainer
-
-                                myWork && partnerWork ->
-                                    MaterialTheme.colorScheme
-                                        .primaryContainer
-
-                                myWork ->
-                                    MaterialTheme.colorScheme
-                                        .surfaceVariant
-
-                                else ->
-                                    MaterialTheme.colorScheme
-                                        .surfaceContainerHigh
-                            }
-
-                        val cellContentColor =
-                            when {
-                                showMyRosterOnly && myWork -> MaterialTheme.colorScheme.onPrimaryContainer
-                                showMyRosterOnly -> MaterialTheme.colorScheme.onSurface
-                                sharedOff ->
-                                    MaterialTheme.colorScheme
-                                        .onTertiaryContainer
-
-                                myWork && partnerWork ->
-                                    MaterialTheme.colorScheme
-                                        .onPrimaryContainer
-
-                                else ->
-                                    MaterialTheme.colorScheme
-                                        .onSurface
-                            }
-
+                        val myStatus = myStatusOn(date)
+                        val partnerStatus = partnerStatusOn(date)
+                        val myPublicHoliday = PublicHolidayProvider.isPublicHoliday(
+                            date, viewModel.selectedStates
+                        )
+                        val partnerPublicHoliday = PublicHolidayProvider.isPublicHoliday(
+                            date, partnerStates
+                        )
                         Surface(
-                            modifier = Modifier
-                                .aspectRatio(1f)
-                                .padding(2.dp),
+                            modifier = Modifier.aspectRatio(1f).padding(2.dp),
                             shape = MaterialTheme.shapes.small,
-                            color = cellBackground,
-                            contentColor = cellContentColor
+                            color = cellPalette.background(myStatus)
                         ) {
-
-                            Box(
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-
-                                if (isPublicHoliday) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .fillMaxHeight(0.5f)
-                                                .align(Alignment.TopCenter)
-                                                .background(
-                                                    MaterialTheme.colorScheme.secondaryContainer
-                                                )
-                                        )
-
-                                        Text(
-                                            text = publicHolidayLabel,
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(2.dp),
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 8.sp,
-                                                lineHeight = 9.sp
-                                            ),
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                                        )
-                                    }
-
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(3.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-
-                                        Text(
-                                            text = date.dayOfMonth.toString(),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cellContentColor
-                                        )
-
-                                        Text(
-                                            text =
-                                                when {
-                                                    showMyRosterOnly -> if (myWork) "WORK" else "OFF"
-                                                    sharedOff ->
-                                                        "BOTH\nOFF"
-
-                                                    myWork && partnerWork ->
-                                                        "BOTH\nWORK"
-
-                                                    myWork ->
-                                                        "ME\nWORK"
-
-                                                    else ->
-                                                        "THEM\nWORK"
-                                                },
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 9.sp,
-                                                lineHeight = 10.sp
-                                            ),
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = cellContentColor,
-                                            textAlign = TextAlign.Center,
-                                            maxLines = 2
-                                        )
-                                    }
-                            }
+                            RosterStatusCell(
+                                date = date,
+                                status = myStatus,
+                                holiday = myPublicHoliday,
+                                modifier = Modifier.fillMaxSize(),
+                                compare = !showMyRosterOnly,
+                                partnerStatus = partnerStatus,
+                                partnerHoliday = partnerPublicHoliday
+                            )
                         }
                     }
                     }
@@ -671,73 +572,27 @@ fun TogetherRosterCalendarScreen(
                 modifier = Modifier.height(12.dp)
             )
 
-            if (!showMyRosterOnly) Column(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement =
-                    Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-
-                Row(
-                    horizontalArrangement =
-                        Arrangement.spacedBy(6.dp)
-                ) {
-
-                    TogetherLegendChip(
-                        text = "BOTH OFF",
-                        background =
-                            MaterialTheme.colorScheme
-                                .tertiaryContainer,
-                        contentColor =
-                            MaterialTheme.colorScheme
-                                .onTertiaryContainer
-                    )
-
-                    TogetherLegendChip(
-                        text = "BOTH WORK",
-                        background =
-                            MaterialTheme.colorScheme
-                                .primaryContainer,
-                        contentColor =
-                            MaterialTheme.colorScheme
-                                .onPrimaryContainer
+                if (!showMyRosterOnly) {
+                    Text(
+                        "Top = Me · Bottom = Them · BOTH = matching states",
+                        style = MaterialTheme.typography.labelSmall
                     )
                 }
-
-                Row(
-                    horizontalArrangement =
-                        Arrangement.spacedBy(6.dp)
-                ) {
-
-                    TogetherLegendChip(
-                        text = "ME WORK",
-                        background =
-                            MaterialTheme.colorScheme
-                                .surfaceVariant,
-                        contentColor =
-                            MaterialTheme.colorScheme
-                                .onSurfaceVariant
-                    )
-
-                    TogetherLegendChip(
-                        text = "THEM WORK",
-                        background =
-                            MaterialTheme.colorScheme
-                                .surfaceContainerHigh,
-                        contentColor =
-                            MaterialTheme.colorScheme
-                                .onSurface
-                    )
-
-                    TogetherLegendChip(
-                        text = "PH",
-                        background =
-                            MaterialTheme.colorScheme
-                                .secondaryContainer,
-                        contentColor =
-                            MaterialTheme.colorScheme
-                                .onSecondaryContainer
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("WORK", "DAY", "NIGHT", "OFF", "PH").forEach { label ->
+                        val fill = if (label == "PH") cellPalette.holiday else cellPalette.background(label)
+                        TogetherLegendChip(label, fill, calendarCellInk(fill))
+                    }
                 }
+                Text(
+                    "PH = public holiday · Blank = outside roster",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

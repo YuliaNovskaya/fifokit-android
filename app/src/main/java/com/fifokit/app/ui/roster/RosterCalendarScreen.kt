@@ -21,14 +21,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fifokit.app.ui.theme.FifoDayShift
 import com.fifokit.app.ui.theme.FifoNightShift
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.LocalContentColor
-import com.fifokit.app.ui.theme.FifoOrange
-import com.fifokit.app.ui.theme.FifoBackground
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -60,7 +59,6 @@ import com.google.firebase.analytics.logEvent
 import com.fifokit.app.domain.roster.PublicHolidayProvider
 import com.fifokit.app.domain.roster.AustralianState
 import com.fifokit.app.domain.roster.RosterScheduleCalculator
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -981,11 +979,10 @@ private fun CalendarGrid(
     }
 }
 
-// The dark calendar used Material's original container colours before Appearance was added.
+// Keep the existing start/today outlines while sharing the app calendar fill colours.
 private val originalDarkCalendarColors = darkColorScheme()
 
 private data class RosterCalendarPalette(
-    val light: Boolean,
     val work: Color,
     val off: Color,
     val workLegendText: Color,
@@ -999,14 +996,14 @@ private data class RosterCalendarPalette(
 private fun rosterCalendarPalette(): RosterCalendarPalette {
     val scheme = MaterialTheme.colorScheme
     val light = scheme.background.luminance() >= 0.5f
+    val cells = calendarCellPalette()
 
     return RosterCalendarPalette(
-        light = light,
-        work = if (light) FifoOrange else originalDarkCalendarColors.primaryContainer,
-        off = if (light) Color(0xFFC4B5FD) else originalDarkCalendarColors.surfaceContainerHigh,
-        workLegendText = if (light) FifoBackground else originalDarkCalendarColors.onPrimaryContainer,
-        holiday = originalDarkCalendarColors.tertiaryContainer,
-        holidayText = originalDarkCalendarColors.onTertiaryContainer,
+        work = cells.work,
+        off = cells.off,
+        workLegendText = calendarCellInk(cells.work),
+        holiday = cells.holiday,
+        holidayText = calendarCellInk(cells.holiday),
         todayOutline = if (light) scheme.onSurface else scheme.primary,
         startOutline = if (light) scheme.outline else originalDarkCalendarColors.outline
     )
@@ -1046,11 +1043,7 @@ private fun CalendarDay(
             .clickable(onClick = onClick),
         shape = MaterialTheme.shapes.small,
         color = workOffColor,
-        contentColor = when {
-            isWorkDay && rosterStatusLabel == "DAY" -> Color.Black
-            isWorkDay && rosterStatusLabel == "NIGHT" -> Color.White
-            else -> MaterialTheme.colorScheme.onSurface
-        },
+        contentColor = calendarCellInk(workOffColor),
         border = when {
             isToday -> BorderStroke(
                 width = 3.dp,
@@ -1118,24 +1111,10 @@ private fun CalendarDay(
                                         .titleSmall,
                                 fontWeight =
                                     FontWeight.Medium,
-                                color = if (calendarPalette.light && isPublicHoliday) {
+                                color = if (isPublicHoliday) {
                                     calendarPalette.holidayText
                                 } else LocalContentColor.current
                             )
-
-                            if (isPublicHoliday) {
-                                Text(
-                                    text = "PH",
-                                    style =
-                                        MaterialTheme.typography
-                                            .labelSmall,
-                                    fontWeight =
-                                        FontWeight.Bold,
-                                    color = if (calendarPalette.light) {
-                                        calendarPalette.holidayText
-                                    } else LocalContentColor.current
-                                )
-                            }
                         }
                     }
 
@@ -1161,9 +1140,12 @@ private fun CalendarDay(
                                     else ->
                                         "OFF"
                                 },
-                            style =
-                                MaterialTheme.typography
-                                    .labelSmall
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 14.sp
+                            ),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
                         )
                     }
                 }
@@ -1180,7 +1162,7 @@ private fun CalendarLegend(shiftTypes: Set<String>) {
         if ("NIGHT" in shiftTypes) add(Triple("NIGHT", FifoNightShift, Color.White))
         if ("WORK" in shiftTypes || none { it.first == "DAY" || it.first == "NIGHT" })
             add(Triple("WORK", calendarPalette.work, calendarPalette.workLegendText))
-        add(Triple("OFF", calendarPalette.off, MaterialTheme.colorScheme.onSurface))
+        add(Triple("OFF", calendarPalette.off, calendarCellInk(calendarPalette.off)))
         add(Triple("PH", calendarPalette.holiday, calendarPalette.holidayText))
     }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1556,11 +1538,7 @@ private fun MiniCalendarDay(
             .padding(1.dp),
         shape = MaterialTheme.shapes.small,
         color = workOffColor,
-        contentColor = when {
-            isWorkDay && shiftType == "DAY" -> Color.Black
-            isWorkDay && shiftType == "NIGHT" -> Color.White
-            else -> MaterialTheme.colorScheme.onSurface
-        },
+        contentColor = calendarCellInk(workOffColor),
         border = when {
             isToday -> BorderStroke(
                 2.dp,
@@ -1594,10 +1572,10 @@ private fun MiniCalendarDay(
             Text(
                 text = date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (calendarPalette.light && isPublicHoliday) {
+                color = if (isPublicHoliday) {
                     calendarPalette.holidayText
                 } else LocalContentColor.current,
-                modifier = if (calendarPalette.light && isPublicHoliday) {
+                modifier = if (isPublicHoliday) {
                     Modifier.background(calendarPalette.holiday, MaterialTheme.shapes.extraSmall)
                 } else Modifier
             )
