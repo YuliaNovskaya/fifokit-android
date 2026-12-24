@@ -13,7 +13,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -27,7 +26,7 @@ internal object IosCalendarColors {
     val work = Color(0xFFC4B5FD)
     val day = Color(0xFF23AD23)
     val night = Color(0xFF3949AB)
-    val off = Color(0xFFF5A623).copy(alpha = 0.48f)
+    val off = Color(0xFFF5A623)
     val holiday = Color(0xFFF48FB1)
     val holidayText = Color.Black
 
@@ -39,8 +38,7 @@ internal object IosCalendarColors {
         PeriodType.WORK -> work
         PeriodType.DAY -> day
         PeriodType.NIGHT -> night
-        // Resolve the translucent OFF fill once before drawing either half.
-        PeriodType.OFF -> off.compositeOver(MaterialTheme.colorScheme.background)
+        PeriodType.OFF -> off
         null -> MaterialTheme.colorScheme.surface
     }
 

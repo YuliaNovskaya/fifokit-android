@@ -49,14 +49,7 @@ private struct SharedCalendarFill {
         case "WORK": return SharedCalendarFill(0xC4B5FD)
         case "DAY": return SharedCalendarFill(0x23AD23)
         case "NIGHT": return SharedCalendarFill(0x3949AB)
-        case "OFF":
-            // Match the Compose calendar: orange at 48% over the theme background.
-            let base = Double(dark ? 17 : 248) / 255
-            return SharedCalendarFill(
-                red: (245.0 / 255) * 0.48 + base * 0.52,
-                green: (166.0 / 255) * 0.48 + base * 0.52,
-                blue: (35.0 / 255) * 0.48 + base * 0.52
-            )
+        case "OFF": return SharedCalendarFill(0xF5A623)
         default: return SharedCalendarFill(dark ? 0x1B1B1B : 0xFFFFFF)
         }
     }
