@@ -218,6 +218,15 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     func open(_ url: URL) {
         if url == RosterWidgetSnapshot.openApp { return }
         if url == RosterWidgetSnapshot.openPro { navigation.openWidgetPro(); return }
+        if url.scheme?.lowercased() == "fifokit" {
+            guard accountOperation == nil, url.host?.lowercased() == "invite",
+                  url.user == nil, url.password == nil, url.port == nil,
+                  url.query == nil, url.fragment == nil else { return }
+            let parts = url.path.split(separator: "/")
+            guard parts.count == 1, UUID(uuidString: String(parts[0])) != nil else { return }
+            navigation.openInvite(identifier: String(parts[0]).lowercased())
+            return
+        }
         if url.scheme?.lowercased() != "https" {
             if FirebaseApp.app() != nil { _ = GIDSignIn.sharedInstance.handle(url) }
             return
