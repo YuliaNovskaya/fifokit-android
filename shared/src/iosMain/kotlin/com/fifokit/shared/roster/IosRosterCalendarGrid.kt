@@ -8,12 +8,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -21,33 +22,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.fifokit.shared.ui.FifoOrange
 
 internal object IosCalendarColors {
-    val work = FifoOrange
+    val work = Color(0xFFC4B5FD)
     val day = Color(0xFF23AD23)
     val night = Color(0xFF3949AB)
-    val off = Color(0xFFC4B5FD)
-    // Android's calendar uses the default dark Material PH colour pair.
-    private val androidHolidayColors = darkColorScheme()
-    val holiday = androidHolidayColors.tertiaryContainer
-    val holidayText = androidHolidayColors.onTertiaryContainer
+    val off = Color(0xFFF5A623).copy(alpha = 0.48f)
+    val holiday = Color(0xFFF48FB1)
+    val holidayText = Color.Black
+
+    fun ink(background: Color): Color =
+        if (background.luminance() > 0.1791288f) Color.Black else Color.White
 
     @Composable
     fun background(type: PeriodType?): Color = when (type) {
         PeriodType.WORK -> work
         PeriodType.DAY -> day
         PeriodType.NIGHT -> night
-        PeriodType.OFF -> off
+        // Resolve the translucent OFF fill once before drawing either half.
+        PeriodType.OFF -> off.compositeOver(MaterialTheme.colorScheme.background)
         null -> MaterialTheme.colorScheme.surface
     }
 
     @Composable
-    fun foreground(type: PeriodType?): Color = when (type) {
-        PeriodType.WORK, PeriodType.DAY, PeriodType.OFF -> Color(0xFF111111)
-        PeriodType.NIGHT -> Color.White
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    fun foreground(type: PeriodType?): Color = ink(background(type))
 }
 
 @Composable
@@ -116,7 +114,7 @@ internal fun IosRosterMonthGrid(
                                             horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(day.toString(), fontSize = 15.sp, lineHeight = 17.sp,
                                                 fontWeight = if (isToday) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                                color = if (isToday) MaterialTheme.colorScheme.surface else topText,
+                                                color = if (isToday) IosCalendarColors.ink(MaterialTheme.colorScheme.onSurface) else topText,
                                                 modifier = Modifier
                                                     .background(if (isToday) MaterialTheme.colorScheme.onSurface else Color.Transparent,
                                                         RoundedCornerShape(4.dp))
@@ -126,7 +124,7 @@ internal fun IosRosterMonthGrid(
                                 }
                                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     if (!compact && period != null) {
-                                        Text(period.name, fontSize = 10.sp, lineHeight = 12.sp,
+                                        Text(period.name, fontSize = 12.sp, lineHeight = 14.sp,
                                             fontWeight = FontWeight.SemiBold, color = shiftText, maxLines = 1)
                                     }
                                 }
