@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
@@ -41,9 +40,7 @@ internal data class CalendarCellPalette(
 @Composable
 internal fun calendarCellPalette() = CalendarCellPalette(
     work = Color(0xFFC4B5FD),
-    // Resolve opacity once, so overlapping calendar layers cannot darken OFF.
-    off = Color(0xFFF5A623).copy(alpha = 0.48f)
-        .compositeOver(MaterialTheme.colorScheme.background),
+    off = Color(0xFFF5A623),
     day = Color(0xFF23AD23),
     night = Color(0xFF3949AB),
     holiday = Color(0xFFF48FB1),
