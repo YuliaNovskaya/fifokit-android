@@ -36,6 +36,8 @@ import com.fifokit.app.analytics.AnalyticsEvents
 import com.fifokit.app.analytics.AnalyticsParams
 import com.fifokit.app.growth.GrowthEngagementTracker
 import com.fifokit.app.data.cloud.RosterSharingManager
+import com.fifokit.app.data.cloud.RosterSyncWorker
+import com.google.firebase.auth.FirebaseAuth
 
 @Composable
 fun RosterSetupRoute(
@@ -599,6 +601,7 @@ class RosterSetupViewModel(
     }
 
     fun saveCurrentRoster() {
+        val syncUserId = FirebaseAuth.getInstance().currentUser?.uid
         viewModelScope.launch {
 
             val existingRoster =
@@ -667,6 +670,8 @@ class RosterSetupViewModel(
                     )
                 )
             }
+
+            RosterSyncWorker.enqueue(getApplication(), syncUserId)
 
             isCreatingNewRoster = false
 

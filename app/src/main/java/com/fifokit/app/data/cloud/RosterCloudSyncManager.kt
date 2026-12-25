@@ -1,11 +1,15 @@
 package com.fifokit.app.data.cloud
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.fifokit.app.data.RosterPreferences
 import com.fifokit.app.data.RosterRepository
 import com.fifokit.app.data.cloud.model.CloudRoster
 import com.fifokit.app.data.local.RosterEntity
+import com.fifokit.app.data.local.RosterDatabase
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import com.google.firebase.auth.FirebaseAuth
 
 data class RosterSyncResult(
@@ -24,9 +28,20 @@ class RosterCloudSyncManager(
     private val deviceIdProvider =
         DeviceIdProvider(context)
 
+    private val rosterDatabase =
+        RosterDatabase.getInstance(context)
+
     suspend fun sync(
         uid: String
+    ): RosterSyncResult = syncMutex.withLock {
+        syncRosters(uid)
+    }
+
+    private suspend fun syncRosters(
+        uid: String
     ): RosterSyncResult {
+
+        requireCurrentUser(uid)
 
         val deviceId =
             deviceIdProvider.getDeviceId()
@@ -60,11 +75,14 @@ class RosterCloudSyncManager(
 
         for (cloudId in allIds) {
 
+            // A save may have completed while the server request was in flight.
             val local =
-                localByCloudId[cloudId]
+                rosterRepository.getRosterByCloudIdIncludingDeleted(cloudId)
 
             val cloud =
                 cloudById[cloudId]
+
+            requireCurrentUser(uid)
 
             when {
 
@@ -85,11 +103,11 @@ class RosterCloudSyncManager(
 
                 local == null && cloud != null -> {
 
-                    rosterRepository.upsertRosterFromCloud(
-                        cloud.toRosterEntity()
-                    )
-
-                    downloaded++
+                    if (applyCloudRosterIfUnchanged(uid, cloud, local)) {
+                        downloaded++
+                    } else {
+                        unchanged++
+                    }
                 }
 
                 local != null && cloud != null -> {
@@ -100,11 +118,11 @@ class RosterCloudSyncManager(
                         cloud.isDeleted && !local.isDeleted -> {
 
 
-                            rosterRepository.upsertRosterFromCloud(
-                                cloud.toRosterEntity()
-                            )
-
-                            downloaded++
+                            if (applyCloudRosterIfUnchanged(uid, cloud, local)) {
+                                downloaded++
+                            } else {
+                                unchanged++
+                            }
                         }
 
                         // Local deletion always wins over an active cloud copy.
@@ -140,11 +158,11 @@ class RosterCloudSyncManager(
 
                         cloud.updatedAt > local.updatedAt -> {
 
-                            rosterRepository.upsertRosterFromCloud(
-                                cloud.toRosterEntity()
-                            )
-
-                            downloaded++
+                            if (applyCloudRosterIfUnchanged(uid, cloud, local)) {
+                                downloaded++
+                            } else {
+                                unchanged++
+                            }
                         }
 
                         cloud.selectedStates.toSet() !=
@@ -178,6 +196,35 @@ class RosterCloudSyncManager(
             downloaded = downloaded,
             unchanged = unchanged
         )
+    }
+
+    private fun requireCurrentUser(uid: String) {
+        check(FirebaseAuth.getInstance().currentUser?.uid == uid) {
+            "The signed-in account changed during roster sync"
+        }
+    }
+
+    private suspend fun applyCloudRosterIfUnchanged(
+        uid: String,
+        cloud: CloudRoster,
+        expectedLocal: RosterEntity?
+    ): Boolean = rosterDatabase.withTransaction {
+        val current =
+            rosterRepository.getRosterByCloudIdIncludingDeleted(cloud.id)
+        requireCurrentUser(uid)
+
+        // Keep edits saved while sync was running. Their queued work will upload them.
+        if (current != expectedLocal) {
+            return@withTransaction false
+        }
+
+        rosterRepository.upsertRosterFromCloud(cloud.toRosterEntity())
+        true
+    }
+
+    companion object {
+        // Manual sync and background workers use different manager instances.
+        private val syncMutex = Mutex()
     }
 
     private fun RosterEntity.toCloudRoster(
