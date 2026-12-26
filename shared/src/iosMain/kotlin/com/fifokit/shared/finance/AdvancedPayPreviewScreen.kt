@@ -60,7 +60,8 @@ internal fun AdvancedPayPreviewScreen(
                     from = LocalDate(month.year, month.month, 1), until = LocalDate(month.year, month.month, month.daysInMonth),
                     rosterStart = rosterStartDate, schedule = schedule,
                     dayStart = day!!, nightStart = night!!,
-                    hoursPerShift = hours!!, defaultShiftType = profile.shiftType
+                    hoursPerShift = hours!!, defaultShiftType = profile.shiftType,
+                    projectRepeatingRoster = profile.basis == AdvancedPayBasis.ANNUAL_SALARY
                 )
                 val holidayStart = LocalDate(month.year, month.month, 1).plusDays(-1)
                 val holidays = (0L..(month.daysInMonth + 1).toLong())
@@ -72,7 +73,8 @@ internal fun AdvancedPayPreviewScreen(
                     from = yearStart, until = yearEnd,
                     rosterStart = rosterStartDate, schedule = schedule,
                     dayStart = day!!, nightStart = night!!,
-                    hoursPerShift = hours!!, defaultShiftType = profile.shiftType
+                    hoursPerShift = hours!!, defaultShiftType = profile.shiftType,
+                    projectRepeatingRoster = profile.basis == AdvancedPayBasis.ANNUAL_SALARY
                 )
                 val annualHolidays = (0L until yearLength(month.year).toLong())
                     .map { yearStart.plusDays(it) }
@@ -98,6 +100,10 @@ internal fun AdvancedPayPreviewScreen(
         Column(Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Uses the active roster and saved Advanced pay settings.")
+            if (profile.basis == AdvancedPayBasis.ANNUAL_SALARY && !schedule.shutdown) {
+                Text("Salary estimates project the repeating roster across the full selected year.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { month = month.previous(); if (result != null) calculateEstimate() }) { Text("Previous") }
                 Text("${month.year}-${month.month.toString().padStart(2, '0')}")
@@ -210,8 +216,21 @@ internal fun AdvancedPayPreviewScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("${shift.shift.start.shiftLabel()} — ${shift.shift.shiftType}",
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("Shift gross: ${FinanceFormatter.money(shift.totalGross)}",
-                                fontWeight = FontWeight.SemiBold)
+                            if (profile.basis == AdvancedPayBasis.ANNUAL_SALARY) {
+                                if (rosterBasedSalary) {
+                                    val allocatedBase = advancedBaseGross(r, profile, salaryFraction) / r.shifts.size
+                                    Text("Allocated base salary: ${FinanceFormatter.money(allocatedBase)}",
+                                        fontWeight = FontWeight.SemiBold)
+                                } else {
+                                    Text("Salary included in monthly total", fontWeight = FontWeight.SemiBold)
+                                }
+                                if (shift.totalGross != 0.0) {
+                                    Text("Shift additions: ${FinanceFormatter.money(shift.totalGross)}")
+                                }
+                            } else {
+                                Text("Shift gross: ${FinanceFormatter.money(shift.totalGross)}",
+                                    fontWeight = FontWeight.SemiBold)
+                            }
                             profile.allowances.filter {
                                 it.frequency == AllowanceFrequency.PER_HOUR ||
                                 it.frequency == AllowanceFrequency.PER_SHIFT

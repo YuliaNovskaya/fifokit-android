@@ -8,15 +8,23 @@ import kotlinx.datetime.*
 internal object RosterPayShiftGenerator {
     fun generate(
         from: LocalDate, until: LocalDate, rosterStart: RosterStartDate, schedule: RosterSchedule,
-        dayStart: LocalTime, nightStart: LocalTime, hoursPerShift: Double, defaultShiftType: PayShiftType
+        dayStart: LocalTime, nightStart: LocalTime, hoursPerShift: Double, defaultShiftType: PayShiftType,
+        projectRepeatingRoster: Boolean = false
     ): List<PaidShift> {
         require(until >= from && hoursPerShift > 0.0 && hoursPerShift <= 24.0)
         val minutes = (hoursPerShift * 60).toLong()
         require(minutes > 0)
         val firstOffset = from.toEpochDays().toLong() - rosterStart.toEpochMillis() / 86_400_000L
+        // Salary projections use the start date to align a repeating cycle.
+        val cycleLength = if (schedule.custom) schedule.duration else schedule.pattern.cycleLength.toLong()
+        val projectCycle = projectRepeatingRoster && !schedule.shutdown && cycleLength > 0L
         return buildList {
             for (day in 0..from.daysUntil(until)) {
-                val period = schedule.status(firstOffset + day)?.period ?: continue
+                val offset = firstOffset + day
+                val lookupOffset = if (projectCycle) {
+                    ((offset % cycleLength) + cycleLength) % cycleLength
+                } else offset
+                val period = schedule.status(lookupOffset)?.period ?: continue
                 if (period.type == PeriodType.OFF) continue
                 val shift = when (period.type) {
                     PeriodType.DAY -> PayShiftType.DAY
