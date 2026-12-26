@@ -1,6 +1,7 @@
 package com.fifokit.app.ui.roster
 
 import android.app.Application
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +18,9 @@ import com.fifokit.app.domain.roster.RosterScheduleCodec
 import com.fifokit.app.domain.roster.RosterScheduleCalculator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import com.fifokit.app.notifications.RosterReminderScheduler
@@ -37,6 +41,7 @@ import com.fifokit.app.analytics.AnalyticsParams
 import com.fifokit.app.growth.GrowthEngagementTracker
 import com.fifokit.app.data.cloud.RosterSharingManager
 import com.fifokit.app.data.cloud.RosterSyncWorker
+import com.fifokit.app.data.cloud.RosterCloudSyncManager
 import com.google.firebase.auth.FirebaseAuth
 
 @Composable
@@ -671,7 +676,7 @@ class RosterSetupViewModel(
                 )
             }
 
-            RosterSyncWorker.enqueue(getApplication(), syncUserId)
+            syncSavedRoster(syncUserId)
 
             isCreatingNewRoster = false
 
@@ -702,6 +707,45 @@ class RosterSetupViewModel(
                     )
                 }
             )
+        }
+    }
+
+    private fun syncSavedRoster(uid: String?) {
+        Log.i("RosterCloudSync", "Roster saved locally; requesting automatic sync")
+
+        val application = getApplication<Application>()
+        RosterSyncWorker.enqueue(application, uid)
+
+        if (uid.isNullOrBlank() ||
+            FirebaseAuth.getInstance().currentUser?.uid != uid
+        ) {
+            return
+        }
+
+        // Attempt the upload while the app is open; queued work survives this scope.
+        viewModelScope.launch {
+            Log.i("RosterCloudSync", "Immediate roster sync started")
+            try {
+                val result = withTimeout(30_000L) {
+                    RosterCloudSyncManager(
+                        context = application,
+                        rosterRepository = rosterRepository,
+                        rosterPreferences = rosterPreferences
+                    ).sync(uid)
+                }
+                Log.i(
+                    "RosterCloudSync",
+                    "Immediate roster sync complete: uploaded=${result.uploaded}, " +
+                        "downloaded=${result.downloaded}, unchanged=${result.unchanged}"
+                )
+            } catch (error: TimeoutCancellationException) {
+                Log.w("RosterCloudSync", "Immediate roster sync timed out", error)
+            } catch (error: CancellationException) {
+                Log.i("RosterCloudSync", "Immediate roster sync cancelled")
+                throw error
+            } catch (error: Exception) {
+                Log.w("RosterCloudSync", "Immediate roster sync failed", error)
+            }
         }
     }
 
