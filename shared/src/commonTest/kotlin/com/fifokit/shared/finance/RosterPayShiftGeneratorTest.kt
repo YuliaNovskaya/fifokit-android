@@ -15,6 +15,7 @@ class RosterPayShiftGeneratorTest {
     @Test fun salaryProjectionPreservesCycleAndBalancesMonthlyBase() {
         val annualShifts = eightSixShifts(LocalDate(2026, 1, 1), LocalDate(2026, 12, 31), true)
         assertEquals(208, annualShifts.size)
+        assertEquals(setOf("WORK"), annualShifts.map { it.rosterStatus }.toSet())
         assertEquals(LocalDate(2026, 1, 5), annualShifts.first().start.date)
         val profile = PayProfile(basis = AdvancedPayBasis.ANNUAL_SALARY, baseRate = 120000.0)
         val annual = PayCalculationEngine.calculate(profile, annualShifts)
@@ -56,6 +57,7 @@ class RosterPayShiftGeneratorTest {
         )
         assertEquals(listOf(PayShiftType.DAY, PayShiftType.NIGHT, PayShiftType.DAY),
             shifts.map { it.shiftType })
+        assertEquals(listOf("DAY", "NIGHT", "DAY"), shifts.map { it.rosterStatus })
         assertEquals(LocalDate(2026, 1, 4), shifts[1].end.date)
     }
 

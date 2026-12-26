@@ -32,7 +32,7 @@ internal object RosterPayShiftGenerator {
                     else -> if (defaultShiftType == PayShiftType.NIGHT) PayShiftType.NIGHT else PayShiftType.DAY
                 }
                 val start = from.plusDays(day.toLong()).atTime(if (shift == PayShiftType.NIGHT) nightStart else dayStart)
-                add(PaidShift(start, start.plusSeconds(minutes * 60), shift))
+                add(PaidShift(start, start.plusSeconds(minutes * 60), shift, rosterStatus = period.type.name))
             }
         }
     }

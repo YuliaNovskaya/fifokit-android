@@ -16,7 +16,9 @@ internal data class ShiftPayBreakdown(
     val lines: List<PayLine>,
     val baseGross: Double,
     val allowances: Double,
-    val totalGross: Double
+    val totalGross: Double,
+    val rateAdjustment: Double = 0.0,
+    val allocatedBaseSalary: Double = 0.0
 )
 
 internal data class PayBreakdown(
@@ -25,4 +27,6 @@ internal data class PayBreakdown(
     val totalHours: Double,
     val totalGross: Double,
     val effectiveHourlyRate: Double
-)
+) {
+    val rateAdjustments: Double get() = shifts.sumOf { it.rateAdjustment }
+}
