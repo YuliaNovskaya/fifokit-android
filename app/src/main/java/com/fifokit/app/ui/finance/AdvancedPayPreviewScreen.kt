@@ -78,7 +78,8 @@ fun AdvancedPayPreviewScreen(
                             rosterStart = rosterStartDate, pattern = selectedPattern,
                             isCustomRoster = isCustomRoster, isShutdownRoster = isShutdownRoster,
                             segments = scheduleSegments, dayStart = day!!, nightStart = night!!,
-                            hoursPerShift = hours!!, defaultShiftType = profile.shiftType
+                            hoursPerShift = hours!!, defaultShiftType = profile.shiftType,
+                            projectRepeatingRoster = profile.basis == AdvancedPayBasis.ANNUAL_SALARY
                         )
                         val holidayStart = month.atDay(1).minusDays(1)
                         val holidays = (0L..(month.lengthOfMonth() + 1).toLong())
@@ -91,7 +92,8 @@ fun AdvancedPayPreviewScreen(
                             rosterStart = rosterStartDate, pattern = selectedPattern,
                             isCustomRoster = isCustomRoster, isShutdownRoster = isShutdownRoster,
                             segments = scheduleSegments, dayStart = day!!, nightStart = night!!,
-                            hoursPerShift = hours!!, defaultShiftType = profile.shiftType
+                            hoursPerShift = hours!!, defaultShiftType = profile.shiftType,
+                            projectRepeatingRoster = profile.basis == AdvancedPayBasis.ANNUAL_SALARY
                         )
                         val annualHolidays = (0L until yearStart.lengthOfYear().toLong())
                             .map { yearStart.plusDays(it) }
@@ -117,6 +119,10 @@ fun AdvancedPayPreviewScreen(
         Column(Modifier.fillMaxSize().padding(inner).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Uses the active roster and saved Advanced pay settings.")
+            if (profile.basis == AdvancedPayBasis.ANNUAL_SALARY && !isShutdownRoster) {
+                Text("Salary estimates project the repeating roster across the full selected year.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { month = month.minusMonths(1); if (result != null) calculateEstimate() }) { Text("Previous") }
                 Text(month.toString())
@@ -229,8 +235,21 @@ fun AdvancedPayPreviewScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("${shift.shift.start.format(timestampFormat)} — ${shift.shift.shiftType}",
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text("Shift gross: ${FinanceFormatter.money(shift.totalGross)}",
-                                fontWeight = FontWeight.SemiBold)
+                            if (profile.basis == AdvancedPayBasis.ANNUAL_SALARY) {
+                                if (rosterBasedSalary) {
+                                    val allocatedBase = advancedBaseGross(r, profile, salaryFraction) / r.shifts.size
+                                    Text("Allocated base salary: ${FinanceFormatter.money(allocatedBase)}",
+                                        fontWeight = FontWeight.SemiBold)
+                                } else {
+                                    Text("Salary included in monthly total", fontWeight = FontWeight.SemiBold)
+                                }
+                                if (shift.totalGross != 0.0) {
+                                    Text("Shift additions: ${FinanceFormatter.money(shift.totalGross)}")
+                                }
+                            } else {
+                                Text("Shift gross: ${FinanceFormatter.money(shift.totalGross)}",
+                                    fontWeight = FontWeight.SemiBold)
+                            }
                             profile.allowances.filter {
                                 it.frequency == AllowanceFrequency.PER_HOUR ||
                                 it.frequency == AllowanceFrequency.PER_SHIFT
