@@ -30,7 +30,8 @@ data class PaidShift(
     val start: java.time.LocalDateTime,
     val end: java.time.LocalDateTime,
     val shiftType: PayShiftType = PayShiftType.DAY,
-    val swingId: String? = null
+    val swingId: String? = null,
+    val rosterStatus: String? = null
 ) {
     init { require(end.isAfter(start)) { "Shift end must be after start" } }
 }

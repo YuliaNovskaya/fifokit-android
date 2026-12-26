@@ -21,11 +21,15 @@ import java.time.LocalTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import com.fifokit.app.ui.components.FifokitTopBar
-import com.fifokit.app.ui.theme.FifoDayShift
-import com.fifokit.app.ui.theme.FifoNightShift
+import com.fifokit.app.ui.roster.calendarCellPalette
+import com.fifokit.app.ui.roster.calendarCellInk
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.background
 import com.fifokit.app.domain.finance.FinanceFormatter
 import androidx.compose.ui.text.font.FontWeight
@@ -95,14 +99,18 @@ fun AdvancedPayPreviewScreen(
                             hoursPerShift = hours!!, defaultShiftType = profile.shiftType,
                             projectRepeatingRoster = profile.basis == AdvancedPayBasis.ANNUAL_SALARY
                         )
-                        val annualHolidays = (0L until yearStart.lengthOfYear().toLong())
+                        val salaryBaseByShift = if (profile.basis == AdvancedPayBasis.ANNUAL_SALARY) {
+                            PayCalculationEngine.allocateSalaryBase(
+                                profile.baseRate, annualShifts, month.year, rosterBasedSalary)
+                        } else emptyMap()
+                        val annualHolidays = (-1L..yearStart.lengthOfYear().toLong())
                             .map { yearStart.plusDays(it) }
                             .filter { PublicHolidayProvider.isPublicHoliday(it, selectedStates) }.toSet()
                         annualPublicHolidaysWorked = annualShifts.count { it.start.toLocalDate() in annualHolidays }
                         monthlyPublicHolidaysWorked = shifts.count { it.start.toLocalDate() in holidays }
                         annualResult = PayCalculationEngine.calculate(
                             profile, annualShifts, annualHolidays,
-                            annualSalaryPeriodFraction = 1.0
+                            annualSalaryPeriodFraction = 1.0, salaryBaseByShift = salaryBaseByShift
                         )
                         val salaryFraction = if (profile.basis == AdvancedPayBasis.ANNUAL_SALARY && rosterBasedSalary) {
                             if (annualShifts.isEmpty()) 0.0 else shifts.size.toDouble() / annualShifts.size
@@ -110,7 +118,7 @@ fun AdvancedPayPreviewScreen(
                             month.lengthOfMonth().toDouble() / month.atDay(1).lengthOfYear()
                         }
                         PayCalculationEngine.calculate(profile, shifts, holidays,
-                            annualSalaryPeriodFraction = salaryFraction)
+                            annualSalaryPeriodFraction = salaryFraction, salaryBaseByShift = salaryBaseByShift)
                     }.onSuccess { result = it }.onFailure { error = it.message ?: "Unable to calculate" }
                 }
     }
@@ -175,6 +183,7 @@ fun AdvancedPayPreviewScreen(
                 Text("Work days this year: ${annual.shifts.size}")
                 Text("Work hours this year: ${"%.1f".format(annual.totalHours)}")
                 Text("Base: ${FinanceFormatter.money(advancedBaseGross(annual, profile, 1.0))}")
+                if (annual.rateAdjustments != 0.0) Text("Rate adjustments: ${FinanceFormatter.money(annual.rateAdjustments)}")
                 Text("PIP: ${FinanceFormatter.money(advancedPipGross(annual, profile, 1.0))}")
                 Text("Allowances: ${FinanceFormatter.money(advancedAllowanceGross(annual, profile, 1.0))}")
                 Text("Equivalent hourly rate: ${FinanceFormatter.money(annual.effectiveHourlyRate)} / hour")
@@ -193,6 +202,7 @@ fun AdvancedPayPreviewScreen(
                     if (annualDays == 0) 0.0 else r.shifts.size.toDouble() / annualDays
                 } else month.lengthOfMonth().toDouble() / month.atDay(1).lengthOfYear()
                 Text("Base: ${FinanceFormatter.money(advancedBaseGross(r, profile, salaryFraction))}")
+                if (r.rateAdjustments != 0.0) Text("Rate adjustments: ${FinanceFormatter.money(r.rateAdjustments)}")
                 Text("PIP: ${FinanceFormatter.money(advancedPipGross(r, profile, salaryFraction))}")
                 Text("Allowances: ${FinanceFormatter.money(advancedAllowanceGross(r, profile, salaryFraction))}")
                 Text("Effective hourly rate: ${FinanceFormatter.money(r.effectiveHourlyRate)} / hour")
@@ -205,18 +215,17 @@ fun AdvancedPayPreviewScreen(
                     val isHolidayShift = generateSequence(shift.shift.start.toLocalDate()) { it.plusDays(1) }
                         .takeWhile { it.atStartOfDay().isBefore(shift.shift.end) }
                         .any { PublicHolidayProvider.isPublicHoliday(it, selectedStates) }
-                    val surfaceColor = MaterialTheme.colorScheme.surface
-                    val shiftColor = lerp(
-                        surfaceColor,
-                        if (shift.shift.shiftType == PayShiftType.NIGHT) FifoNightShift else FifoDayShift,
-                        0.22f
-                    )
-                    val holidayColor = lerp(surfaceColor, MaterialTheme.colorScheme.tertiaryContainer, 0.65f)
+                    val rosterStatus = shift.shift.rosterStatus ?: shift.shift.shiftType.name
+                    val palette = calendarCellPalette()
+                    val shiftColor = palette.background(rosterStatus)
+                    val shiftTextColor = calendarCellInk(shiftColor)
+                    val holidayColor = palette.holiday
+                    val holidayTextColor = calendarCellInk(holidayColor)
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.elevatedCardColors(
                             containerColor = shiftColor,
-                            contentColor = MaterialTheme.colorScheme.onSurface
+                            contentColor = shiftTextColor
                         )
                     ) {
                         Box(
@@ -231,24 +240,34 @@ fun AdvancedPayPreviewScreen(
                                 ) else Modifier
                             )
                         ) {
-                        Column(modifier = Modifier.padding(12.dp),
+                        Column(modifier = Modifier.holidayTextContrast(isHolidayShift, holidayTextColor).padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("${shift.shift.start.format(timestampFormat)} — ${shift.shift.shiftType}",
+                            Text("${shift.shift.start.format(timestampFormat)} — $rosterStatus",
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             if (profile.basis == AdvancedPayBasis.ANNUAL_SALARY) {
                                 if (rosterBasedSalary) {
-                                    val allocatedBase = advancedBaseGross(r, profile, salaryFraction) / r.shifts.size
+                                    val allocatedBase = shift.allocatedBaseSalary
                                     Text("Allocated base salary: ${FinanceFormatter.money(allocatedBase)}",
                                         fontWeight = FontWeight.SemiBold)
                                 } else {
                                     Text("Salary included in monthly total", fontWeight = FontWeight.SemiBold)
+                                    if (shift.rateAdjustment != 0.0) {
+                                        Text("Base allocation for this shift: ${FinanceFormatter.money(shift.allocatedBaseSalary)}")
+                                    }
                                 }
-                                if (shift.totalGross != 0.0) {
-                                    Text("Shift additions: ${FinanceFormatter.money(shift.totalGross)}")
+                                if (shift.allowances != 0.0) {
+                                    Text("Shift additions: ${FinanceFormatter.money(shift.allowances)}")
+                                }
+                                if (rosterBasedSalary && (shift.rateAdjustment != 0.0 || shift.allowances != 0.0)) {
+                                    Text("Allocated shift total: ${FinanceFormatter.money(shift.allocatedBaseSalary + shift.totalGross)}",
+                                        fontWeight = FontWeight.SemiBold)
                                 }
                             } else {
                                 Text("Shift gross: ${FinanceFormatter.money(shift.totalGross)}",
                                     fontWeight = FontWeight.SemiBold)
+                            }
+                            if (shift.rateAdjustment != 0.0) {
+                                Text("Rate adjustment: ${FinanceFormatter.money(shift.rateAdjustment)}")
                             }
                             profile.allowances.filter {
                                 it.frequency == AllowanceFrequency.PER_HOUR ||
@@ -274,6 +293,19 @@ fun AdvancedPayPreviewScreen(
     }
 }
 
+
+private fun Modifier.holidayTextContrast(enabled: Boolean, holidayInk: Color): Modifier {
+    if (!enabled) return this
+    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            // Recolour only text over the pink half; keep the shift half's own contrast.
+            clipRect(bottom = size.height / 2f) {
+                drawRect(holidayInk, blendMode = BlendMode.SrcIn)
+            }
+        }
+}
+
 private fun advancedBaseGross(result: PayBreakdown, profile: PayProfile, salaryFraction: Double): Double =
     if (profile.basis == AdvancedPayBasis.ANNUAL_SALARY) profile.baseRate * salaryFraction
     else result.shifts.sumOf { it.baseGross }
@@ -291,4 +323,4 @@ private fun advancedPipGross(result: PayBreakdown, profile: PayProfile, salaryFr
 
 private fun advancedAllowanceGross(result: PayBreakdown, profile: PayProfile, salaryFraction: Double): Double =
     result.totalGross - advancedBaseGross(result, profile, salaryFraction) -
-        advancedPipGross(result, profile, salaryFraction)
+        advancedPipGross(result, profile, salaryFraction) - result.rateAdjustments

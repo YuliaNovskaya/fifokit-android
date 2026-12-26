@@ -58,7 +58,8 @@ object RosterPayShiftGenerator {
                     else -> if (defaultShiftType == PayShiftType.NIGHT) PayShiftType.NIGHT else PayShiftType.DAY
                 }
                 val start = date.atTime(if (type == PayShiftType.NIGHT) nightStart else dayStart)
-                PaidShift(start, start.plusMinutes(minutes), type)
+                PaidShift(start, start.plusMinutes(minutes), type,
+                    rosterStatus = status?.segment?.type?.name ?: RosterSegmentType.WORK.name)
             }.toList()
     }
 }
