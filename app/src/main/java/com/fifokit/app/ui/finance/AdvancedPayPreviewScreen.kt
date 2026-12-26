@@ -244,31 +244,9 @@ fun AdvancedPayPreviewScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("${shift.shift.start.format(timestampFormat)} — $rosterStatus",
                                 style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            if (profile.basis == AdvancedPayBasis.ANNUAL_SALARY) {
-                                if (rosterBasedSalary) {
-                                    val allocatedBase = shift.allocatedBaseSalary
-                                    Text("Allocated base salary: ${FinanceFormatter.money(allocatedBase)}",
-                                        fontWeight = FontWeight.SemiBold)
-                                } else {
-                                    Text("Salary included in monthly total", fontWeight = FontWeight.SemiBold)
-                                    if (shift.rateAdjustment != 0.0) {
-                                        Text("Base allocation for this shift: ${FinanceFormatter.money(shift.allocatedBaseSalary)}")
-                                    }
-                                }
-                                if (shift.allowances != 0.0) {
-                                    Text("Shift additions: ${FinanceFormatter.money(shift.allowances)}")
-                                }
-                                if (rosterBasedSalary && (shift.rateAdjustment != 0.0 || shift.allowances != 0.0)) {
-                                    Text("Allocated shift total: ${FinanceFormatter.money(shift.allocatedBaseSalary + shift.totalGross)}",
-                                        fontWeight = FontWeight.SemiBold)
-                                }
-                            } else {
-                                Text("Shift gross: ${FinanceFormatter.money(shift.totalGross)}",
-                                    fontWeight = FontWeight.SemiBold)
-                            }
-                            if (shift.rateAdjustment != 0.0) {
-                                Text("Rate adjustment: ${FinanceFormatter.money(shift.rateAdjustment)}")
-                            }
+                            val shiftGross = shift.allocatedBaseSalary + shift.totalGross
+                            Text("Shift gross: ${FinanceFormatter.money(shiftGross)}",
+                                fontWeight = FontWeight.SemiBold)
                             profile.allowances.filter {
                                 it.frequency == AllowanceFrequency.PER_HOUR ||
                                 it.frequency == AllowanceFrequency.PER_SHIFT
@@ -279,9 +257,11 @@ fun AdvancedPayPreviewScreen(
                                     ) / 60.0 else allowance.amount
                                 Text("${allowance.name} (${allowance.frequency.name}): ${FinanceFormatter.money(amount)}")
                             }
-                            shift.lines.forEach { line ->
-                                Text("${line.start.format(timestampFormat)} – ${line.end.format(timestampFormat)}")
-                                Text("${"%.2f".format(line.hours)} h × ${FinanceFormatter.money(line.hourlyRate)} = ${FinanceFormatter.money(line.gross)}")
+                            if (profile.basis == AdvancedPayBasis.HOURLY) {
+                                shift.lines.forEach { line ->
+                                    Text("${line.start.format(timestampFormat)} – ${line.end.format(timestampFormat)}")
+                                    Text("${"%.2f".format(line.hours)} h × ${FinanceFormatter.money(line.hourlyRate)} = ${FinanceFormatter.money(line.gross)}")
+                                }
                             }
                         }
                         }
