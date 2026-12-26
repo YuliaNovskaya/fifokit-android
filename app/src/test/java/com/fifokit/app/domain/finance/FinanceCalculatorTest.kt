@@ -2,6 +2,7 @@ package com.fifokit.app.domain.finance
 
 import com.fifokit.app.domain.model.RosterPattern
 import com.fifokit.app.domain.roster.AustralianState
+import com.fifokit.app.domain.roster.RosterCalculator
 import junit.framework.TestCase.assertEquals
 import org.junit.Test
 import java.time.LocalDate
