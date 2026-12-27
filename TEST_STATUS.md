@@ -105,13 +105,28 @@ Source reviewed: iOS `6c59fd4aa5edeab3af2da10df582619a1b5f2b20`; Android `2a3675
 | Widget colours | Both platforms: WORK `#C4B5FD`, OFF `#F5A623`, DAY `#23AD23`, NIGHT `#3949AB`, public holidays `#F48FB1`. Black shift/holiday text except white NIGHT text. These match the current in-app calendars in both appearances. | Source mappings and widget call sites checked. Build and visual confirmation are pending. |
 | Review prompt | iOS already has the custom prompt and App Store review request. Eligibility requires at least 3 days and 4 counted roster saves, with the existing 7-day shown/60-day dismissed cooldowns. Android has the same thresholds and cooldown lengths. | Existing source checked; no review-flow change. Runtime display was not tested by the assistant. |
 | Welcome and account buttons | iOS: horizontally center Create roster/Sign in and the account content action buttons. | Source checked. Visual confirmation is pending. |
-| FIFO calculator keyboard | iOS: add Done to the focused rate, hours-per-work-day and allowance fields. Done hides the keyboard and clears focus; decimal input and existing value-change/calculation handlers are retained. | Source checked. Verify keyboard dismissal and retained input after rebuilding. |
+| FIFO calculator keyboard | iOS: the initial field Done buttons are superseded by the user-approved keyboard follow-up below. Basic and advanced pay forms dismiss on an empty-area tap or a user drag of the form. | Source checked. The reported advanced-rate issue and keyboard layout still require device confirmation after rebuilding. |
 | Advanced-pay shift breakdown | Both implementations already select the current calendar palette and preserve the roster's WORK/DAY/NIGHT status. The public-holiday split and Shift gross calculation are already present. | Existing source and roster-to-shift mappings checked; no breakdown change. |
 | FIFOKIT Pro presentation | iOS: group the existing feature list, center content, and use consistent full-width Monthly/Annual buttons. | Source checked. Visual confirmation is pending. Product lookup, purchase/restore handlers, entitlement checks and the dedicated StoreKit test hook are retained. |
 
 Only the affected presentation/input checks are open: build each changed app, compare widget colours with its calendar in light/dark appearances, inspect the centered iOS buttons and Pro page, and confirm Done dismisses the FIFO keyboard without changing entered values. The completed calculator, sign-in, backup, sharing and local StoreKit results above remain closed.
 
 No Xcode/Gradle build or device/simulator execution was run by the assistant for this polishing change.
+
+### Keyboard follow-up: spacing and dismissal
+
+The user reported the remaining issue specifically in FIFO Pay Calculator → Advanced pay settings → Rates by day → Day/Night hourly rate. The supplied screenshot shows a large blank band between the bottom navigation and the numeric keypad. The earlier Done-button change only covered the basic FIFO rate/hours/allowance inputs; it did not establish a pass for the advanced screen.
+
+The user asked for an alternative to an extra Done button, then approved inspecting/correcting the keyboard layout and removing the previously added field buttons. Current changes:
+
+- `ContentView.swift`: ignore only the keyboard safe-area region in the outer SwiftUI wrapper so Compose handles keyboard avoidance. `IosAppShell.kt` and the Compose controller were inspected.
+- `IosPayCalculatorScreen.kt`: remove the added Done-button helper and restore the original three numeric fields. Add dismissal on an unconsumed empty-area tap or a `DragInteraction.Start` from the form's scroll state.
+- `AdvancedPaySettingsScreen.kt`: add the same tap/drag dismissal to the advanced form, including its day/night rate fields. This source change preserves its existing rate updates, validation and save handlers.
+- The proposed Done button for the advanced numeric-field helper was never published; the approved interaction uses gestures.
+
+Verification: source comparison confirms the basic field restoration matches its pre-Done source and that the added gesture handling leaves calculation/value-change code intact. The drag handler observes actual user-drag interactions rather than programmatic focus scrolling. SwiftUI keyboard avoidance is adjusted at the Compose host. No Xcode build or device/simulator run was performed by the assistant.
+
+Pending checks are limited to the affected UI: on the iPhone, focus a Rates by day field and inspect the blank-band layout; tap empty form space or drag the form to dismiss the keypad while retaining the value; tap another rate field directly to continue typing. Confirm the earlier basic FIFO field Done buttons are removed and those fields use the same dismissal gestures. The screenshot's blank-band fix remains awaiting runtime confirmation. Existing calculator, sharing, backup and StoreKit passes remain completed.
 
 ## Unknown details: evidence gaps, not new tasks
 
