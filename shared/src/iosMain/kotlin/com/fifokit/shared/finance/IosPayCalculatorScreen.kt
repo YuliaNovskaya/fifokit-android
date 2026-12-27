@@ -29,8 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalFocusManager
@@ -397,7 +400,7 @@ internal fun IosPayCalculatorScreen(
                 modifier = Modifier.height(16.dp)
             )
 
-            OutlinedTextField(
+            FifoPayNumberField(
                 value = rate,
                 onValueChange = {
                     rate = it
@@ -417,10 +420,6 @@ internal fun IosPayCalculatorScreen(
                         fontWeight = FontWeight.Medium
                     )
                 },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal
-                ),
-                textStyle = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -428,7 +427,7 @@ internal fun IosPayCalculatorScreen(
                 modifier = Modifier.height(12.dp)
             )
 
-            OutlinedTextField(
+            FifoPayNumberField(
                 value = hoursPerDay,
                 onValueChange = {
                     hoursPerDay = it
@@ -443,10 +442,6 @@ internal fun IosPayCalculatorScreen(
                         fontWeight = FontWeight.Medium
                     )
                 },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal
-                ),
-                textStyle = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -454,7 +449,7 @@ internal fun IosPayCalculatorScreen(
                 modifier = Modifier.height(12.dp)
             )
 
-            OutlinedTextField(
+            FifoPayNumberField(
                 value = allowancePerDay,
                 onValueChange = {
                     allowancePerDay = it
@@ -469,10 +464,6 @@ internal fun IosPayCalculatorScreen(
                         fontWeight = FontWeight.Medium
                     )
                 },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal
-                ),
-                textStyle = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1163,4 +1154,36 @@ internal fun IosPayCalculatorScreen(
             }
         }
     }
+}
+
+@Composable
+private fun FifoPayNumberField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var focused by remember { mutableStateOf(false) }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val dismissKeyboard: () -> Unit = {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+    }
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Decimal,
+            imeAction = ImeAction.Done
+        ),
+        keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
+        trailingIcon = if (focused) {
+            { TextButton(onClick = dismissKeyboard) { Text("Done") } }
+        } else null,
+        textStyle = MaterialTheme.typography.titleMedium,
+        modifier = modifier.onFocusChanged { focused = it.isFocused }
+    )
 }

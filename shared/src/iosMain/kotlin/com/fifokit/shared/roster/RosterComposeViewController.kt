@@ -85,7 +85,10 @@ fun rosterComposeViewController(navigation: IosRosterNavigation, actions: IosRos
                     ) {
                         val initial = draft
                         if (initial != null) editor(initial)
-                        else if (roster == null) Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                        else if (roster == null) Column(
+                            modifier = Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
                             Button(onClick = { draft = IosRosterSnapshot(startDate = currentToday) }) { Text("Create roster") }
                             if (!navigation.signedIn) TextButton(onClick = { navigation.page = "account" }) { Text("Sign in") }
                         } else IosRosterCalendar(

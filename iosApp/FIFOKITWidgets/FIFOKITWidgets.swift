@@ -44,23 +44,24 @@ struct WidgetPalette {
     }
 
     static let orange = FifokitPalette.work
+    static let work = Color(red: 196/255, green: 181/255, blue: 253/255)
     static let day = FifokitPalette.day
     static let night = FifokitPalette.night
-    // Match IosCalendarColors: dark Material tertiaryContainer / onTertiaryContainer.
-    static let holiday = Color(red: 99/255, green: 59/255, blue: 72/255)
-    static let holidayText = Color(red: 255/255, green: 216/255, blue: 228/255)
+    // Match the current in-app calendar in both appearances.
+    static let holiday = FifokitPalette.holiday
+    static let holidayText = Color.black
     static let ink = FifokitPalette.ink
 
     var background: Color { scheme == .dark ? Self.ink : Color(white: 0.98) }
     var inactive: Color { scheme == .dark ? Color(white: 27/255) : .white }
-    var off: Color { FifokitPalette.off }
+    var off: Color { Self.orange }
     var foreground: Color { scheme == .dark ? .white : Self.ink }
     var secondary: Color { scheme == .dark ? Color(white: 0.78) : Color(white: 0.32) }
     var accent: Color { FifokitPalette.accent(for: scheme) }
 
     func shift(_ type: String?) -> Color {
         switch type {
-        case "WORK": return Self.orange
+        case "WORK": return Self.work
         case "DAY": return Self.day
         case "NIGHT": return Self.night
         case "OFF": return off
@@ -70,7 +71,7 @@ struct WidgetPalette {
 
     func shiftText(_ type: String?) -> Color {
         switch type {
-        case "WORK", "DAY", "OFF": return Self.ink
+        case "WORK", "DAY", "OFF": return .black
         case "NIGHT": return .white
         default: return foreground
         }

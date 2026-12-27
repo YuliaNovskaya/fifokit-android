@@ -76,10 +76,12 @@ struct RosterAccount: View {
                 if let name = user.displayName, !name.isEmpty { Text(name) }
                 if let email = user.email { Text(email) }
                 Button(services.accountOperation == "sync" ? "Syncing..." : "Sync now") { perform("sync") }
+                    .frame(maxWidth: .infinity, alignment: .center)
                 if let time = services.preferences.date("sync", owner: user.uid) {
                     Text("Last sync: " + time.formatted(date: .abbreviated, time: .shortened))
                 }
                 Button(services.accountOperation == "backup" ? "Backing up..." : "Back up now") { perform("backup") }
+                    .frame(maxWidth: .infinity, alignment: .center)
                 if let time = services.preferences.date("backup", owner: user.uid) {
                     Text("Last backup: " + time.formatted(date: .abbreviated, time: .shortened))
                 }
@@ -90,10 +92,10 @@ struct RosterAccount: View {
                         if onSignedIn == nil { services.navigation.closePage() }
                     }
                     catch { problem = error.localizedDescription }
-                }
+                }.frame(maxWidth: .infinity, alignment: .center)
                 Button(services.accountOperation == "delete" ? "Deleting account..." : "Delete account", role: .destructive) {
                     confirmDelete = true
-                }
+                }.frame(maxWidth: .infinity, alignment: .center)
             } else {
                 Text("Sign in to back up and sync your FIFOKIT data")
                 Button("Sign in to continue") {
@@ -104,6 +106,7 @@ struct RosterAccount: View {
                         signingIn = false
                     }
                 }.buttonStyle(.borderedProminent).disabled(signingIn)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
             if let issue = problem ?? services.syncError ?? services.financeSyncError { Text(issue).foregroundStyle(.red) }
         }
@@ -305,22 +308,36 @@ struct RosterProView: View {
     }
     private func plan(_ title: String, unit: Product.SubscriptionPeriod.Unit) -> some View {
         let product = products.first { $0.subscription?.subscriptionPeriod.unit == unit && $0.subscription?.subscriptionPeriod.value == 1 }
-        return Button(product.map { title + " - " + $0.displayPrice } ?? title) { if let product { buy(product) } }
-            .buttonStyle(.borderedProminent).disabled(product == nil || busy)
+        return Button { if let product { buy(product) } } label: {
+            Text(product.map { title + " - " + $0.displayPrice } ?? title)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .disabled(product == nil || busy)
     }
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(spacing: 20) {
                     if settings {
-                        Text("Upgrade to FIFOKIT Pro").font(.headline)
-                        Text("Unlock Pro features:")
-                        ForEach(["Multiple rosters", "Yearly roster view", "Advanced reminders", "Detailed financial tools",
-                                 "Job and pay comparison", "Saved financial scenarios"], id: \.self) { Text($0) }
-                    } else { Text(detail) }
+                        Text("Upgrade to FIFOKIT Pro")
+                            .font(.title2.weight(.semibold))
+                            .multilineTextAlignment(.center)
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Unlock Pro features:").font(.headline)
+                            ForEach(["Multiple rosters", "Yearly roster view", "Advanced reminders", "Detailed financial tools",
+                                     "Job and pay comparison", "Saved financial scenarios"], id: \.self) { Text($0) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 16))
+                    } else { Text(detail).multilineTextAlignment(.center) }
                     if services.isPro {
-                        Text("FIFOKIT Pro is active")
+                        Text("FIFOKIT Pro is active").font(.headline)
                         Button("Manage subscription") { manage = true }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
                     } else {
                         plan("Monthly", unit: .month)
                         plan("Annual", unit: .year)
@@ -341,8 +358,8 @@ struct RosterProView: View {
                             }
                         }.disabled(busy)
                     }
-                    if let issue { Text(issue) }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding()
+                    if let issue { Text(issue).multilineTextAlignment(.center) }
+                }.frame(maxWidth: .infinity).padding(20)
             }.fifokitScreenTitle("FIFOKIT Pro", onBack: close, backLabel: settings ? "Back" : "Close")
         }
         .manageSubscriptionsSheet(isPresented: $manage)
