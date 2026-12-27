@@ -55,10 +55,11 @@ These identify the branch revisions used for the instructions. The user's exact 
 | iOS local StoreKit product loading | Completed. After selecting the `FIFOKITStoreKitTesting` scheme in the simulator workflow, the user confirmed that Monthly and Annual prices appeared. |
 | iOS local StoreKit monthly purchase and Pro activation | Completed. The user selected Monthly, confirmed Subscribe, reported the successful-purchase message with `Environment: Xcode`, and then confirmed that FIFOKIT Pro appeared active in the app. This records a local test transaction and initial app entitlement activation. |
 | iOS local StoreKit Pro persistence after relaunch | Completed. In response to the stop/relaunch check using the same test scheme and simulator, the user confirmed that the app still showed Pro-active. |
+| iOS local StoreKit annual purchase and Pro activation | Completed. After reporting that they subscribed to Annual, the user confirmed that the app showed Pro active. |
 
 ## Open
 
-- iOS Pro: annual purchase, purchase cancellation and Restore Purchases.
+- iOS Pro: purchase cancellation and Restore Purchases.
 
 ### iOS Pro: local StoreKit setup completed; remaining tests in progress
 
@@ -75,7 +76,12 @@ Verification: configuration/source consistency checked, including product IDs, s
 
 User execution evidence is recorded in the Completed table above. The test instructions used iOS setup commit `e35de6ce9f1405823487889ea62acb5fe6f13137`; the exact local checkout SHA was not supplied.
 
-Next user check: use Xcode's StoreKit transaction manager to reset FIFOKIT's local simulated purchase history on the same simulator, then stop and Run the app with `FIFOKITStoreKitTesting`. Open More > FIFOKIT Pro and tap Restore purchases. With no test purchases, the expected result is `No active FIFOKIT Pro subscription was found.` and Pro remaining inactive. Annual purchase, purchase cancellation and Restore Purchases remain Open until their actual results are reported. The completed relaunch check does not establish that the Restore Purchases button was exercised.
+Partial observations, not additional passes or failures:
+
+- In response to the empty-history restore check, the user reported missing the message but confirmed that Pro was inactive, then subscribed to Annual. The exact restore message is unconfirmed.
+- After confirming Annual activated Pro, the user reported cancelling and relaunching, then seeing the upgrade screen. The cancellation method and subscription expiration/transaction state were not supplied. This does not yet establish purchase-cancellation handling.
+
+Next user check: on the current upgrade screen, tap Restore purchases and report the result. The message `No active FIFOKIT Pro subscription was found.` is produced by that action when no active entitlement is found; normal reopening does not display it. Clarify whether the reported cancellation used Manage subscription or deleted a local test transaction in Xcode. Purchase cancellation and Restore Purchases remain Open; retain the annual-purchase and relaunch passes above.
 
 The earlier physical-iPhone build was blocked because the user's Personal Team does not support the Associated Domains entitlement. The test workflow then moved to the simulator.
 
