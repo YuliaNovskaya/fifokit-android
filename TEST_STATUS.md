@@ -52,12 +52,14 @@ These identify the branch revisions used for the instructions. The user's exact 
 | Shared rosters | Completed, user-confirmed earlier in the workflow and carried forward after the user's reminder. Working invitation links and roster-name updates were explicitly reported. Detailed results for stopping sharing, removing a shared roster and invalid invitations were not recovered individually. Keep the completed sharing checks closed. |
 | Full public-holiday shift at 100/hour for 12 hours | Completed. The user reported `1200 on both platforms`. This confirms that specific example. |
 | Weekend shift example at 80/hour for 12 hours | Completed. The user reported `960`; separate platform results were not stated in that reply. |
+| iOS local StoreKit product loading | Completed. After selecting the `FIFOKITStoreKitTesting` scheme in the simulator workflow, the user confirmed that Monthly and Annual prices appeared. |
+| iOS local StoreKit monthly purchase and Pro activation | Completed. The user selected Monthly, confirmed Subscribe, reported the successful-purchase message with `Environment: Xcode`, and then confirmed that FIFOKIT Pro appeared active in the app. This records a local test transaction and initial app entitlement activation. |
 
 ## Open
 
-- iOS Pro purchases and Restore Purchases.
+- iOS Pro: annual purchase, purchase cancellation, Restore Purchases and entitlement persistence.
 
-### iOS Pro: local StoreKit setup completed; execution pending
+### iOS Pro: local StoreKit setup completed; remaining tests in progress
 
 The user authorized the existing purchase-code review and local StoreKit test setup. The existing purchase and restore actions are retained.
 
@@ -70,7 +72,11 @@ Setup on `feature/kmp-ios`:
 
 Verification: configuration/source consistency checked, including product IDs, subscription periods, scheme target and configuration reference, and Debug-only override handling. No Xcode build or purchase/restore execution was run by the assistant.
 
-Next user check: pull `feature/kmp-ios`, select `FIFOKITStoreKitTesting` in Xcode, Run, open the existing Pro screen, confirm both test prices, and purchase the monthly plan. Record the actual result before proceeding. Monthly/annual purchase, cancellation, restored access and entitlement persistence results remain Open.
+User execution evidence is recorded in the Completed table above. The test instructions used iOS setup commit `e35de6ce9f1405823487889ea62acb5fe6f13137`; the exact local checkout SHA was not supplied.
+
+Next user check: stop the app in Xcode and Run it again with the same `FIFOKITStoreKitTesting` scheme and simulator, then check whether Pro remains active. Entitlement persistence, annual purchase, purchase cancellation and Restore Purchases remain Open.
+
+The earlier physical-iPhone build was blocked because the user's Personal Team does not support the Associated Domains entitlement. The test workflow then moved to the simulator.
 
 Last user-reported setup: Personal Team; iOS subscription products had not been created in App Store Connect. This setup uses a local StoreKit configuration. App Store Connect sandbox and production purchase results are not established.
 
