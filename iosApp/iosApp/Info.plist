@@ -21,7 +21,10 @@
     <key>UIBackgroundModes</key>
     <array><string>fetch</string></array>
     <key>FIFOKITProProductIDs</key>
-    <array/>
+    <array>
+        <string>com.fifokit.pro.monthly</string>
+        <string>com.fifokit.pro.annual</string>
+    </array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 </dict>

@@ -57,9 +57,24 @@ These identify the branch revisions used for the instructions. The user's exact 
 
 - iOS Pro purchases and Restore Purchases.
 
-The proposed next step is to review the existing purchase implementation and arrange local StoreKit testing. That review/setup has not been recorded as completed. Implementation changes require the user's authorization.
+### iOS Pro: local StoreKit setup completed; execution pending
 
-Last user-reported setup: Personal Team; iOS monthly and annual subscription products had not been created in App Store Connect. Confirm any changed setup before relying on those historical details.
+The user authorized the existing purchase-code review and local StoreKit test setup. The existing purchase and restore actions are retained.
+
+Setup on `feature/kmp-ios`:
+
+- `iosApp/FIFOKIT.storekit`: one subscription group with `com.fifokit.pro.monthly` (AUD1/month) and `com.fifokit.pro.annual` (AUD10/year). These are local test prices, not App Store pricing.
+- `iosApp/iosApp.xcodeproj/xcshareddata/xcschemes/FIFOKITStoreKitTesting.xcscheme`: a shared Debug run scheme using that configuration and the `-FIFOKITStoreKitTesting` launch argument.
+- `iosApp/iosApp/Info.plist`: `FIFOKITProProductIDs` contains the two matching product IDs.
+- `iosApp/iosApp/RosterServices.swift`: the dedicated test run ignores saved debug Pro overrides and prevents the debug toggle from forcing Pro access. StoreKit entitlements determine Pro access in this mode.
+
+Verification: configuration/source consistency checked, including product IDs, subscription periods, scheme target and configuration reference, and Debug-only override handling. No Xcode build or purchase/restore execution was run by the assistant.
+
+Next user check: pull `feature/kmp-ios`, select `FIFOKITStoreKitTesting` in Xcode, Run, open the existing Pro screen, confirm both test prices, and purchase the monthly plan. Record the actual result before proceeding. Monthly/annual purchase, cancellation, restored access and entitlement persistence results remain Open.
+
+Last user-reported setup: Personal Team; iOS subscription products had not been created in App Store Connect. This setup uses a local StoreKit configuration. App Store Connect sandbox and production purchase results are not established.
+
+Android app code is not changed by this setup. Both branches carry this same status record.
 
 ## Unknown details: evidence gaps, not new tasks
 

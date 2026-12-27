@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import Combine
 import Network
@@ -57,6 +58,11 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
     private var financeSyncRequested = false
     private var draining = false
     private let defaults = UserDefaults.standard
+    #if DEBUG
+    private var isStoreKitTestRun: Bool {
+        ProcessInfo.processInfo.arguments.contains("-FIFOKITStoreKitTesting")
+    }
+    #endif
     private let queueKey = "com.fifokit.sharing.outbox.v1"
     var productIDs: [String] { Bundle.main.object(forInfoDictionaryKey: "FIFOKITProProductIDs") as? [String] ?? [] }
 
@@ -136,7 +142,8 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
         }
         guard revision == proRefreshRevision else { return }
         #if DEBUG
-        if let override = defaults.object(forKey: "com.fifokit.debug.pro") as? Bool {
+        if !isStoreKitTestRun,
+           let override = defaults.object(forKey: "com.fifokit.debug.pro") as? Bool {
             found = override
             hasOpenEndedAccess = true
         }
@@ -150,6 +157,10 @@ final class RosterServices: NSObject, ObservableObject, @preconcurrency IosRoste
 
     #if DEBUG
     func toggleDebugPro() {
+        guard !isStoreKitTestRun else {
+            Task { await refreshPro() }
+            return
+        }
         let active = !isPro
         defaults.set(active, forKey: "com.fifokit.debug.pro")
         proRefreshRevision += 1
