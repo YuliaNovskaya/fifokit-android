@@ -22,6 +22,7 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         RosterComposeView(services: services)
+            .ignoresSafeArea(.keyboard) // Compose handles keyboard avoidance.
             .preferredColorScheme(services.preferredColorScheme)
             .task {
                 services.navigation.refreshCalendarDate()

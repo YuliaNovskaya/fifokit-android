@@ -6,6 +6,12 @@ import platform.Foundation.NSUUID
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.flow.collect
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,8 +31,27 @@ internal fun AdvancedPaySettingsScreen(store: IosFinanceStore, onBack: () -> Uni
     var pipValueText by remember { mutableStateOf(if (profile.pipValue == 0.0) "" else profile.pipValue.toString()) }
     val rates = listOf(DayCategory.WEEKDAY, DayCategory.SATURDAY, DayCategory.SUNDAY, DayCategory.PUBLIC_HOLIDAY)
 
+    val scrollState = rememberScrollState()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    fun dismissKeyboard() {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+    }
+
+    LaunchedEffect(scrollState, focusManager, keyboardController) {
+        scrollState.interactionSource.interactions.collect { interaction ->
+            if (interaction is DragInteraction.Start) dismissKeyboard()
+        }
+    }
+
     Scaffold(topBar = { FifokitTopBar(title = "Advanced pay settings", onBack = onBack) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+        Column(
+            Modifier.fillMaxSize().padding(padding)
+                .pointerInput(focusManager, keyboardController) {
+                    detectTapGestures(onTap = { dismissKeyboard() })
+                }
+                .verticalScroll(scrollState).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Employment", style = MaterialTheme.typography.titleMedium)
             ChoiceField("Work arrangement", WorkArrangement.entries, profile.arrangement) { profile = profile.copy(arrangement = it) }
