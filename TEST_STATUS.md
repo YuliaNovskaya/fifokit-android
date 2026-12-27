@@ -73,6 +73,7 @@ Setup on `feature/kmp-ios`:
 - `iosApp/iosApp.xcodeproj/xcshareddata/xcschemes/FIFOKITStoreKitTesting.xcscheme`: a shared Debug run scheme using that configuration and the `-FIFOKITStoreKitTesting` launch argument.
 - `iosApp/iosApp/Info.plist`: `FIFOKITProProductIDs` contains the two matching product IDs.
 - `iosApp/iosApp/RosterServices.swift`: the dedicated test run ignores saved debug Pro overrides and prevents the debug toggle from forcing Pro access. StoreKit entitlements determine Pro access in this mode.
+- `iosApp/iosApp/RosterDestination.swift`: the user-approved test-screen change keeps the existing Restore purchases button visible while Pro is active in Debug runs carrying `-FIFOKITStoreKitTesting`. Other builds retain the existing Free-only visibility.
 
 Verification: configuration/source consistency checked, including product IDs, subscription periods, scheme target and configuration reference, and Debug-only override handling. No Xcode build or purchase/restore execution was run by the assistant.
 
@@ -82,7 +83,9 @@ The user clarified that their earlier cancellation meant deleting a test transac
 
 The purchase-popup cancellation check is now completed. Preserve the completed product-loading, monthly, annual, relaunch, empty-history restore and purchase-cancellation results.
 
-Remaining test constraint: `iosApp/iosApp/RosterDestination.swift` shows Restore purchases only while `services.isPro` is false. An existing active entitlement detected at launch makes Pro active and hides that button. A direct positive result from the Restore purchases button is still unverified; automatic entitlement detection after relaunch has already passed. This is a test-coverage gap, not an observed restore failure. A separate test setup is needed to exercise that specific button path; changes outside the approved scope require permission.
+The user approved exposing the existing Restore purchases button while Pro is active in the dedicated StoreKit test scheme. This setup change is implemented in `RosterDestination.swift`; source review confirmed that it uses the existing restore action. The assistant has not run an Xcode build or this new button-path check.
+
+Next user check: pull `feature/kmp-ios` and Run `FIFOKITStoreKitTesting` on the same simulator. If the app is Free because the previous test transactions were deleted, establish an active Annual test subscription as setup for this remaining check. While Pro is active, tap Restore purchases, accept the simulated Apple Account authentication if shown, and confirm that Pro remains active without an error. Retain the local test transaction for this check. The direct restore-success result remains Open until the user reports it.
 
 The earlier physical-iPhone build was blocked because the user's Personal Team does not support the Associated Domains entitlement. The test workflow then moved to the simulator.
 
