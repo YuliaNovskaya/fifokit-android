@@ -1,3 +1,4 @@
+import Foundation
 import SwiftUI
 import FirebaseAuth
 import StoreKit
@@ -273,6 +274,14 @@ struct RosterProView: View {
     @State private var issue: String?
     @State private var busy = false
     @State private var manage = false
+    private var showRestorePurchases: Bool {
+        #if DEBUG
+        return !services.isPro ||
+            ProcessInfo.processInfo.arguments.contains("-FIFOKITStoreKitTesting")
+        #else
+        return !services.isPro
+        #endif
+    }
     private func close() { if let onClose { onClose() } else { dismiss() } }
 
     private func buy(_ product: Product) {
@@ -315,6 +324,8 @@ struct RosterProView: View {
                     } else {
                         plan("Monthly", unit: .month)
                         plan("Annual", unit: .year)
+                    }
+                    if showRestorePurchases {
                         Button("Restore purchases") {
                             busy = true
                             Task {
