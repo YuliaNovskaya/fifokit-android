@@ -57,13 +57,13 @@ These identify the branch revisions used for the instructions. The user's exact 
 | iOS local StoreKit Pro persistence after relaunch | Completed. In response to the stop/relaunch check using the same test scheme and simulator, the user confirmed that the app still showed Pro-active. |
 | iOS local StoreKit annual purchase and Pro activation | Completed. After reporting that they subscribed to Annual, the user confirmed that the app showed Pro active. |
 | iOS local StoreKit Restore purchases with no active subscription | Completed. After deleting test transactions in Xcode, the user tapped Restore purchases, accepted the simulated Apple Account authentication, and reported the message that no active FIFOKIT Pro subscription was found. The user had also reported Pro inactive after the reset. |
+| iOS local StoreKit cancellation before purchase confirmation | Completed. In response to the Monthly purchase-popup cancellation check, the user confirmed that `Purchase cancelled` appeared and Pro stayed inactive. |
 
 ## Open
 
-- iOS Pro: cancelling a purchase before confirmation.
 - Restore Purchases with an existing active entitlement: a direct result from the button has not been recorded. Automatic entitlement detection after relaunch is already completed.
 
-### iOS Pro: local StoreKit setup completed; remaining tests in progress
+### iOS Pro: local StoreKit setup completed; direct restore success case remains open
 
 The user authorized the existing purchase-code review and local StoreKit test setup. The existing purchase and restore actions are retained.
 
@@ -80,7 +80,9 @@ User execution evidence is recorded in the Completed table above. The test instr
 
 The user clarified that their earlier cancellation meant deleting a test transaction in Xcode. This was a reset of the local simulated purchase history. The empty-history restore message is now confirmed and recorded as completed above.
 
-Next user check: while the app is Free, tap Monthly and dismiss the purchase confirmation using Cancel or its close button. Expected result: `Purchase cancelled` and Pro remaining inactive. This checks cancellation before completing a purchase. Preserve the completed monthly, annual, relaunch and empty-history restore results.
+The purchase-popup cancellation check is now completed. Preserve the completed product-loading, monthly, annual, relaunch, empty-history restore and purchase-cancellation results.
+
+Remaining test constraint: `iosApp/iosApp/RosterDestination.swift` shows Restore purchases only while `services.isPro` is false. An existing active entitlement detected at launch makes Pro active and hides that button. A direct positive result from the Restore purchases button is still unverified; automatic entitlement detection after relaunch has already passed. This is a test-coverage gap, not an observed restore failure. A separate test setup is needed to exercise that specific button path; changes outside the approved scope require permission.
 
 The earlier physical-iPhone build was blocked because the user's Personal Team does not support the Associated Domains entitlement. The test workflow then moved to the simulator.
 
