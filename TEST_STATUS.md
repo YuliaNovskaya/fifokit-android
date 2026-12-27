@@ -58,12 +58,13 @@ These identify the branch revisions used for the instructions. The user's exact 
 | iOS local StoreKit annual purchase and Pro activation | Completed. After reporting that they subscribed to Annual, the user confirmed that the app showed Pro active. |
 | iOS local StoreKit Restore purchases with no active subscription | Completed. After deleting test transactions in Xcode, the user tapped Restore purchases, accepted the simulated Apple Account authentication, and reported the message that no active FIFOKIT Pro subscription was found. The user had also reported Pro inactive after the reset. |
 | iOS local StoreKit cancellation before purchase confirmation | Completed. In response to the Monthly purchase-popup cancellation check, the user confirmed that `Purchase cancelled` appeared and Pro stayed inactive. |
+| iOS local StoreKit Restore purchases with an existing active subscription | Completed. After the direct Restore purchases test using the approved test-screen change, the user reported that Pro remained active and no error appeared. This records the button flow while an existing local subscription was already active. |
 
-## Open
+## Completed: agreed local iOS StoreKit checklist
 
-- Restore Purchases with an existing active entitlement: a direct result from the button has not been recorded. Automatic entitlement detection after relaunch is already completed.
+Scope: the local Xcode simulator checks recorded above. App Store Connect sandbox and production validation remain outside these results.
 
-### iOS Pro: local StoreKit setup completed; direct restore success case remains open
+### Local test setup
 
 The user authorized the existing purchase-code review and local StoreKit test setup. The existing purchase and restore actions are retained.
 
@@ -77,15 +78,15 @@ Setup on `feature/kmp-ios`:
 
 Verification: configuration/source consistency checked, including product IDs, subscription periods, scheme target and configuration reference, and Debug-only override handling. No Xcode build or purchase/restore execution was run by the assistant.
 
-User execution evidence is recorded in the Completed table above. The test instructions used iOS setup commit `e35de6ce9f1405823487889ea62acb5fe6f13137`; the exact local checkout SHA was not supplied.
+User execution evidence is recorded in the Completed table above. The instructions used iOS setup commit `e35de6ce9f1405823487889ea62acb5fe6f13137` and active-Pro restore-button setup commit `88155dbaf4e5176191d9ba60d44de19143ec231a`. The user's exact local checkout SHAs were not supplied.
 
 The user clarified that their earlier cancellation meant deleting a test transaction in Xcode. This was a reset of the local simulated purchase history. The empty-history restore message is now confirmed and recorded as completed above.
 
-The purchase-popup cancellation check is now completed. Preserve the completed product-loading, monthly, annual, relaunch, empty-history restore and purchase-cancellation results.
+The agreed local checklist is completed: product loading/prices, monthly purchase and Pro activation, annual purchase and Pro activation, Pro persistence after relaunch, Restore purchases with no active subscription, cancellation before purchase confirmation, and Restore purchases while an existing subscription is active.
 
 The user approved exposing the existing Restore purchases button while Pro is active in the dedicated StoreKit test scheme. This setup change is implemented in `RosterDestination.swift`; source review confirmed that it uses the existing restore action. The assistant has not run an Xcode build or this new button-path check.
 
-Next user check: pull `feature/kmp-ios` and Run `FIFOKITStoreKitTesting` on the same simulator. If the app is Free because the previous test transactions were deleted, establish an active Annual test subscription as setup for this remaining check. While Pro is active, tap Restore purchases, accept the simulated Apple Account authentication if shown, and confirm that Pro remains active without an error. Retain the local test transaction for this check. The direct restore-success result remains Open until the user reports it.
+Latest user result: after the direct restore test, `Pro remains active and no error appears.` This closes the final open item in the agreed local StoreKit checklist. No repeated local check is pending in this register.
 
 The earlier physical-iPhone build was blocked because the user's Personal Team does not support the Associated Domains entitlement. The test workflow then moved to the simulator.
 
