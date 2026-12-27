@@ -94,6 +94,25 @@ Last user-reported setup: Personal Team; iOS subscription products had not been 
 
 Android app code is not changed by this setup. Both branches carry this same status record.
 
+## Current: requested polishing
+
+Scope approved by the user: focused iOS polishing for widgets, welcome/account button alignment, FIFO calculator keyboard dismissal and the Pro page; inspect the review prompt and advanced-pay shift presentation. The user explicitly approved correcting Android widget colours as well.
+
+Source reviewed: iOS `6c59fd4aa5edeab3af2da10df582619a1b5f2b20`; Android `2a36751a4233739948fefabfb50d116ff0b95e2d`. The implementation changes below are recorded in the commits containing this section.
+
+| Item | Platform and change/review | Verification status |
+| --- | --- | --- |
+| Widget colours | Both platforms: WORK `#C4B5FD`, OFF `#F5A623`, DAY `#23AD23`, NIGHT `#3949AB`, public holidays `#F48FB1`. Black shift/holiday text except white NIGHT text. These match the current in-app calendars in both appearances. | Source mappings and widget call sites checked. Build and visual confirmation are pending. |
+| Review prompt | iOS already has the custom prompt and App Store review request. Eligibility requires at least 3 days and 4 counted roster saves, with the existing 7-day shown/60-day dismissed cooldowns. Android has the same thresholds and cooldown lengths. | Existing source checked; no review-flow change. Runtime display was not tested by the assistant. |
+| Welcome and account buttons | iOS: horizontally center Create roster/Sign in and the account content action buttons. | Source checked. Visual confirmation is pending. |
+| FIFO calculator keyboard | iOS: add Done to the focused rate, hours-per-work-day and allowance fields. Done hides the keyboard and clears focus; decimal input and existing value-change/calculation handlers are retained. | Source checked. Verify keyboard dismissal and retained input after rebuilding. |
+| Advanced-pay shift breakdown | Both implementations already select the current calendar palette and preserve the roster's WORK/DAY/NIGHT status. The public-holiday split and Shift gross calculation are already present. | Existing source and roster-to-shift mappings checked; no breakdown change. |
+| FIFOKIT Pro presentation | iOS: group the existing feature list, center content, and use consistent full-width Monthly/Annual buttons. | Source checked. Visual confirmation is pending. Product lookup, purchase/restore handlers, entitlement checks and the dedicated StoreKit test hook are retained. |
+
+Only the affected presentation/input checks are open: build each changed app, compare widget colours with its calendar in light/dark appearances, inspect the centered iOS buttons and Pro page, and confirm Done dismisses the FIFO keyboard without changing entered values. The completed calculator, sign-in, backup, sharing and local StoreKit results above remain closed.
+
+No Xcode/Gradle build or device/simulator execution was run by the assistant for this polishing change.
+
 ## Unknown details: evidence gaps, not new tasks
 
 - Individual steps and platform-specific outcomes within the earlier completed backup/sync and sharing checks.

@@ -25,22 +25,22 @@ internal class RosterWidgetPalette(private val appearance: String) {
     val secondary = adaptive(Color(0xFF525252), Color(0xFFC7C7C7))
     val accent = adaptive(FifoLightAccent, FifoOrange)
 
-    val holiday = ColorProvider(Color(0xFF633B48))
-    val holidayText = ColorProvider(Color(0xFFFFD8E4))
+    val holiday = ColorProvider(Color(0xFFF48FB1))
+    val holidayText = ColorProvider(Color.Black)
 
     fun shift(type: RosterSegmentType?): ColorProvider =
         when (type) {
-            RosterSegmentType.WORK -> ColorProvider(FifoOrange)
+            RosterSegmentType.WORK -> ColorProvider(Color(0xFFC4B5FD))
             RosterSegmentType.DAY -> ColorProvider(FifoDayShift)
             RosterSegmentType.NIGHT -> ColorProvider(FifoNightShift)
-            RosterSegmentType.OFF -> ColorProvider(Color(0xFFC4B5FD))
+            RosterSegmentType.OFF -> ColorProvider(FifoOrange)
             null -> inactive
         }
 
     fun shiftText(type: RosterSegmentType?): ColorProvider =
         when (type) {
             RosterSegmentType.WORK, RosterSegmentType.DAY, RosterSegmentType.OFF ->
-                ColorProvider(FifoBackground)
+                ColorProvider(Color.Black)
             RosterSegmentType.NIGHT -> ColorProvider(Color.White)
             null -> foreground
         }
