@@ -1,0 +1,75 @@
+# FIFOKIT test status
+
+Last record update: 2026-12-27 (Australia/Perth). This is the record-update date, not an inferred test-execution date.
+
+Repository: `YuliaNovskaya/fifokit-android`.
+Android branch: `phase-7`. iOS branch: `feature/kmp-ios`.
+
+Use one combined register with separate platform results. Keep this file identical on both working branches when recording status updates; it is not two independent checklists.
+
+## Rules for continuing work
+
+- Read this file before proposing tests or changes.
+- Keep Completed items closed. Reopen only a specific case for a relevant code/configuration change, an observed failure or an explicit user request. Record the reason and follow the user's approval requirements.
+- Missing history means Unknown evidence, not automatically Open, Failed or untested. Clarify a specific uncertainty before requesting a repeat.
+- Record the platform, scope, evidence and result. A test present in source code is not proof that it ran.
+- An Open item identifies pending work; it does not authorize implementation changes. Follow the user's current approved scope.
+- Preserve approved wording, fields, layout and colours during unrelated fixes. In particular, keep the approved `Shift gross` label and concise display unless the user requests a change.
+- After a confirmed result, update the affected entry and synchronize this file across both branches. If copies diverge, reconcile their evidence without silently dropping completed results.
+
+## Completed: automated calculator tests
+
+Evidence: the user ran the commands on their Mac and reported `BUILD SUCCESSFUL` for each of the three runs below. These are user-reported passes, not CI results.
+
+| Area | Android: completed | iOS: completed |
+| --- | --- | --- |
+| Advanced pay, including salary and configured-rate regressions | `PayCalculationEngineTest` | `PayCalculationEngineTest` |
+| Roster-to-shift generation | `RosterPayShiftGeneratorTest` | `RosterPayShiftGeneratorTest` |
+| Basic earnings calculations | `FinanceCalculatorTest` | `FinanceCalculatorTest` |
+| Financial goals | Goal cases within `FinanceCalculatorTest` | `FinancialGoalCalculatorTest`, `WorkingWeekGoalTest` |
+
+Recorded runs:
+
+1. Android: `:app:testDebugUnitTest`, filtered to `com.fifokit.app.domain.finance.PayCalculationEngineTest` and `com.fifokit.app.domain.finance.RosterPayShiftGeneratorTest`.
+2. Android: `:app:testDebugUnitTest`, filtered to `com.fifokit.app.domain.finance.FinanceCalculatorTest`.
+3. iOS: the configured simulator test task (`:shared:iosSimulatorArm64Test` or `:shared:iosX64Test`, selected by the command for the Mac architecture), filtered to `com.fifokit.shared.finance.*`.
+
+The first Android attempt stopped during compilation because `FinanceCalculatorTest.kt` lacked the `RosterCalculator` import. Commit `3cf3832` added that import; the user then reported successful runs. That compilation blocker is resolved.
+
+Code references used for the test instructions:
+
+- Android: `3cf383203abcc5e6fa372773da2bf30ba5787178`.
+- iOS: `d70c397668201a900aae532e51d3935c24c9dc27`.
+
+These identify the branch revisions used for the instructions. The user's exact local checkout SHA and full test reports were not captured. A recorded pass covers the named suites; it is not a claim that every app feature or every Android/iOS case is identical.
+
+## Completed: manual checks and retained confirmations
+
+| Check | Recorded result and scope |
+| --- | --- |
+| iOS Google sign-in and roster restoration | Completed. The user signed in with the same account used on Android and confirmed that their rosters were restored on iOS. |
+| Backup/sync reliability | Completed, user-confirmed earlier in the workflow and carried forward after the user's reminder. Detailed per-step and per-platform results were not recovered. Keep this group closed. |
+| Shared rosters | Completed, user-confirmed earlier in the workflow and carried forward after the user's reminder. Working invitation links and roster-name updates were explicitly reported. Detailed results for stopping sharing, removing a shared roster and invalid invitations were not recovered individually. Keep the completed sharing checks closed. |
+| Full public-holiday shift at 100/hour for 12 hours | Completed. The user reported `1200 on both platforms`. This confirms that specific example. |
+| Weekend shift example at 80/hour for 12 hours | Completed. The user reported `960`; separate platform results were not stated in that reply. |
+
+## Open
+
+- iOS Pro purchases and Restore Purchases.
+
+The proposed next step is to review the existing purchase implementation and arrange local StoreKit testing. That review/setup has not been recorded as completed. Implementation changes require the user's authorization.
+
+Last user-reported setup: Personal Team; iOS monthly and annual subscription products had not been created in App Store Connect. Confirm any changed setup before relying on those historical details.
+
+## Unknown details: evidence gaps, not new tasks
+
+- Individual steps and platform-specific outcomes within the earlier completed backup/sync and sharing checks.
+- Exact local test commit IDs, execution dates, iOS simulator architecture and full test reports.
+- Separate platform identification for the manual weekend result.
+- Any other proposed test area without a recorded result or agreed scope.
+
+Do not turn these evidence gaps into a generic retesting checklist or remove the completed status of the checks above.
+
+## Recording a future result
+
+Add or update only the relevant entry with: test/case, platform and branch, code revision when supplied, result, and the user's confirmation or execution evidence. For a reopened case, also record the specific change/failure and the agreed scope.
