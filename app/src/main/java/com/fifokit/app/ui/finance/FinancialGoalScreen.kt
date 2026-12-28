@@ -50,6 +50,7 @@ import com.fifokit.app.domain.finance.FinancialGoal
 import com.fifokit.app.domain.finance.FinancialGoalResult
 import com.fifokit.app.domain.finance.GoalContributionTiming
 import com.fifokit.app.domain.pro.ProAccess
+import com.fifokit.app.domain.pro.ProEntitlementManager
 import com.fifokit.app.domain.pro.ProFeature
 import com.fifokit.app.ui.components.FifokitTopBar
 import com.google.firebase.analytics.FirebaseAnalytics
@@ -123,6 +124,9 @@ fun FinancialGoalScreen(
             .collectAsState(
                 initial = emptyList()
             )
+
+    val proEntitlement by ProEntitlementManager.entitlement.collectAsState()
+    val isPro = proEntitlement.isPro
 
     val scope =
         rememberCoroutineScope()
@@ -568,18 +572,20 @@ fun FinancialGoalScreen(
                         Modifier.height(8.dp)
                 )
 
-                Text(
-                    text =
-                        "Your first goal is free. Additional saved goals require FIFOKIT Pro.",
-                    style =
-                        MaterialTheme
-                            .typography
-                            .bodyMedium,
-                    color =
-                        MaterialTheme
-                            .colorScheme
-                            .onSurfaceVariant
-                )
+                if (!isPro) {
+                    Text(
+                        text =
+                            "Your first goal is free. Additional saved goals require FIFOKIT Pro.",
+                        style =
+                            MaterialTheme
+                                .typography
+                                .bodyMedium,
+                        color =
+                            MaterialTheme
+                                .colorScheme
+                                .onSurfaceVariant
+                    )
+                }
 
                 Spacer(
                     modifier =
@@ -609,7 +615,7 @@ fun FinancialGoalScreen(
                     }
                 ) {
                     Text(
-                        if (hasFreeGoal) {
+                        if (hasFreeGoal && !isPro) {
                             "+ New goal · PRO"
                         } else {
                             "+ New goal"
@@ -630,8 +636,7 @@ fun FinancialGoalScreen(
                                 goal
                             ),
                         isProGoal =
-                            goal.id !=
-                                    "primary",
+                            !isPro && goal.id != "primary",
                         rosterName =
                             rosterName,
                         onEdit = {
