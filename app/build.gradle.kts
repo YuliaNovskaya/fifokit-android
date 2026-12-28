@@ -16,8 +16,8 @@ android {
         applicationId = "com.fifokit.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.0.28"
+        versionCode = 37
+        versionName = "1.0.37"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
