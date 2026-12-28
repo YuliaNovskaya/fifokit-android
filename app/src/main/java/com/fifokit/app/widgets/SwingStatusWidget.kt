@@ -198,6 +198,14 @@ private fun SwingStatusContent(
                         )
                 }
 
+            val shutdownEndDate = roster.endDate
+            val isFinalShutdownPeriod =
+                roster.isShutdownRoster &&
+                        !isBeforeStart && !isAfterEnd &&
+                        shutdownEndDate != null &&
+                        status != null &&
+                        (status.nextTransitionDate?.isAfter(shutdownEndDate) ?: true)
+
             val statusLabel =
                 when {
                     isBeforeStart ->
@@ -225,6 +233,9 @@ private fun SwingStatusContent(
                     isAfterEnd ->
                         "Ended"
 
+                    isFinalShutdownPeriod ->
+                        "Shutdown ends"
+
                     status?.isWorkDay == true ->
                         "R&R starts"
 
@@ -237,9 +248,8 @@ private fun SwingStatusContent(
                     isBeforeStart ->
                         roster.startDate
 
-                    isAfterEnd ->
-                        roster.endDate
-                            ?: today
+                    isAfterEnd || isFinalShutdownPeriod ->
+                        shutdownEndDate ?: today
 
                     else ->
                         status?.nextTransitionDate
@@ -281,10 +291,13 @@ private fun SwingStatusContent(
                     isAfterEnd ->
                         "Roster inactive"
 
-                    status != null ->
-                        status.daysUntilTransition
-                            .toString() +
-                                " days until change"
+                    isFinalShutdownPeriod ->
+                        if (today == shutdownEndDate) "Final day" else "Final shutdown swing"
+
+                    status != null -> {
+                        val days = status.daysUntilTransition.toLong()
+                        "$days ${if (days == 1L) "day" else "days"} until change"
+                    }
 
                     else ->
                         "Roster inactive"
