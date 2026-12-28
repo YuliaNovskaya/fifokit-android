@@ -19,3 +19,9 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Firestore serializes and deserializes these models via reflection.
+# Preserve their property names, constructors and generic collection types
+# so existing cloud documents remain compatible with the optimized release.
+-keepattributes Signature
+-keep class com.fifokit.app.data.cloud.model.Cloud* { *; }
