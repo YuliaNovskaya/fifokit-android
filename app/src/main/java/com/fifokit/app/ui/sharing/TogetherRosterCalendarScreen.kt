@@ -194,15 +194,21 @@ fun TogetherRosterCalendarScreen(
     }
 
     val cellPalette = calendarCellPalette()
+    // Only explicit OFF days count as available shared time.
+    // Dates before a roster starts or after a shutdown ends are unavailable.
     val planningSummary =
         FamilyPlanningCalculator.calculate(
-            fromDate =
-                month.atDay(1),
-            myIsWorkDay =
-                viewModel::isWorkDay,
-            partnerIsWorkDay =
-                ::partnerIsWorkDay
+            fromDate = LocalDate.now(),
+            myIsWorkDay = { date -> myStatusOn(date) != "OFF" },
+            partnerIsWorkDay = { date -> partnerStatusOn(date) != "OFF" }
         )
+
+    // Keep the monthly total tied to the month displayed in the calendar.
+    val sharedOffDaysInDisplayedMonth =
+        (1..month.lengthOfMonth()).count { day ->
+            val date = month.atDay(day)
+            myStatusOn(date) == "OFF" && partnerStatusOn(date) == "OFF"
+        }
 
     val dateFormatter =
         DateTimeFormatter.ofPattern(
@@ -318,7 +324,7 @@ fun TogetherRosterCalendarScreen(
 
                     Text(
                         text =
-                            "${planningSummary.sharedOffDaysThisMonth} shared days off in $displayedMonthName",
+                            "$sharedOffDaysInDisplayedMonth shared days off in $displayedMonthName",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
